@@ -50,7 +50,7 @@ Open source (MIT): https://github.com/Fadezed/tab-roost
 ## 隐私权（Privacy practices）
 
 **Single purpose**
-Tab Roost has one purpose: keep the user's tab bar free of duplicate tabs by switching to a page that is already open, and keep the tabs of the user's chosen sites together in one tab group per site.
+Tab Roost has one purpose: cut down duplicate tabs by switching to the tab that already shows a page instead of opening it again, and keep the tabs of the user's chosen sites together in one tab group per site.
 
 **Permission justifications**
 - `tabs`: read the address and title of open tabs to find a tab that already shows the page being opened, and to list and search tabs in the toolbar menu.
