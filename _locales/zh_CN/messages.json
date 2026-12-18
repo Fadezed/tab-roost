@@ -1,0 +1,224 @@
+{
+  "extName": {
+    "message": "标签归巢 Tab Roost"
+  },
+  "extDesc": {
+    "message": "再打开已经开着的页面，直接切回原来的标签，不再多开一个；每天用的网站各归一组。"
+  },
+  "cmdTidy": {
+    "message": "整理全部标签"
+  },
+  "tabsCount": {
+    "message": "{0} 个标签"
+  },
+  "dupes": {
+    "message": "{0} 个重复"
+  },
+  "tidyAll": {
+    "message": "整理全部"
+  },
+  "settings": {
+    "message": "设置"
+  },
+  "keepOne": {
+    "message": "只留一个"
+  },
+  "closeN": {
+    "message": "关掉 {0} 个"
+  },
+  "emptyTitle": {
+    "message": "把每天都开的网站加进来"
+  },
+  "emptyBody": {
+    "message": "打开其中一个，再点这个菜单上方的“添加”。之后再打开它的首页，会切回已开的标签；它的标签也会归进同一组。"
+  },
+  "closedMsg": {
+    "message": "关掉 {0} 个重复标签，归组 {1} 个。"
+  },
+  "noDupesMsg": {
+    "message": "没有重复标签，归组 {0} 个。"
+  },
+  "keptMsg": {
+    "message": "{0}：关掉了 {1} 个标签。"
+  },
+  "addedMsg": {
+    "message": "已添加 {0}。"
+  },
+  "optTitle": {
+    "message": "标签归巢 · 设置"
+  },
+  "rulesHeading": {
+    "message": "规则"
+  },
+  "ruleDedupe": {
+    "message": "任何网站：新开的标签和已开的页面相同，切到已开的那个"
+  },
+  "ruleHome": {
+    "message": "常用网站：新开的是首页，切到同一个域名已开的标签"
+  },
+  "ruleGroup": {
+    "message": "常用网站：标签自动归进以网站命名的分组"
+  },
+  "rulesHint": {
+    "message": "只在新标签第一次打开页面时判断；已开的标签里怎么跳都不管（比如扫码登录来回跳）。固定的标签、弹出的小窗口和窗口里最后一个标签不会被关掉。"
+  },
+  "appsHeading": {
+    "message": "常用网站"
+  },
+  "appsHint": {
+    "message": "多个域名用逗号隔开，*.example.com 包括它的子域名。首页是在工具栏菜单里点网站名时打开的地址。"
+  },
+  "colName": {
+    "message": "名称"
+  },
+  "colHosts": {
+    "message": "域名"
+  },
+  "colHome": {
+    "message": "首页"
+  },
+  "colColor": {
+    "message": "颜色"
+  },
+  "hostsPlaceholder": {
+    "message": "app.example.com, *.example.com"
+  },
+  "homePlaceholder": {
+    "message": "https://app.example.com/"
+  },
+  "addApp": {
+    "message": "添加网站"
+  },
+  "remove": {
+    "message": "删除"
+  },
+  "saved": {
+    "message": "已保存。"
+  },
+  "importBtn": {
+    "message": "导入…"
+  },
+  "exportBtn": {
+    "message": "导出"
+  },
+  "imported": {
+    "message": "已导入并保存 {0} 个网站。"
+  },
+  "badFile": {
+    "message": "这个文件不是网站清单：{0}"
+  },
+  "errNotList": {
+    "message": "最外层要是一个列表"
+  },
+  "errNoName": {
+    "message": "第 {0} 个没有名称"
+  },
+  "errDupName": {
+    "message": "有两个都叫 {0}"
+  },
+  "errNoHosts": {
+    "message": "{0} 没有填域名"
+  },
+  "errBadHome": {
+    "message": "{0} 的首页要以 http:// 或 https:// 开头"
+  },
+  "privacyNote": {
+    "message": "所有设置都存在 Chrome 里，不会发到任何地方。"
+  },
+  "color_blue": {
+    "message": "蓝"
+  },
+  "color_green": {
+    "message": "绿"
+  },
+  "color_orange": {
+    "message": "橙"
+  },
+  "color_purple": {
+    "message": "紫"
+  },
+  "color_pink": {
+    "message": "粉"
+  },
+  "color_cyan": {
+    "message": "青"
+  },
+  "color_yellow": {
+    "message": "黄"
+  },
+  "color_red": {
+    "message": "红"
+  },
+  "color_grey": {
+    "message": "灰"
+  },
+  "searchPlaceholder": {
+    "message": "搜索常用网站和已开的标签"
+  },
+  "currentSite": {
+    "message": "当前网站还不在常用网站里"
+  },
+  "addThisSite": {
+    "message": "添加"
+  },
+  "noResults": {
+    "message": "没有找到。"
+  },
+  "undo": {
+    "message": "撤销"
+  },
+  "closeTab": {
+    "message": "关闭标签"
+  },
+  "toggleTabs": {
+    "message": "展开或收起标签"
+  },
+  "closedTabs": {
+    "message": "关掉了 {0} 个标签。"
+  },
+  "ruleBadge": {
+    "message": "在工具栏图标上显示重复标签的数量"
+  },
+  "suggestHeading": {
+    "message": "正开着的网站"
+  },
+  "suggestHint": {
+    "message": "从你已开的标签里找出的网站，点一下加为常用网站。"
+  },
+  "dragHint": {
+    "message": "拖动或用方向键排序"
+  },
+  "shortcutsHeading": {
+    "message": "快捷键"
+  },
+  "shortcutOpen": {
+    "message": "打开标签归巢"
+  },
+  "shortcutTidy": {
+    "message": "整理全部标签"
+  },
+  "shortcutChange": {
+    "message": "修改快捷键"
+  },
+  "autosaveHint": {
+    "message": "每个网站填好名字和域名后自动保存。"
+  },
+  "emptyApps": {
+    "message": "还没有常用网站。从上面点一个加进来，或者打开网站后点工具栏按钮添加。"
+  },
+  "notSet": {
+    "message": "未设置"
+  },
+  "brand": {
+    "message": "标签归巢"
+  },
+  "notOpen": {
+    "message": "未打开"
+  },
+  "failedMsg": {
+    "message": "没成功，列表已刷新。"
+  },
+  "errSave": {
+    "message": "保存失败：{0}"
+  }
+}

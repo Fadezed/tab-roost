@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tab Roost</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header class="top">
+      <img src="icons/128.png" alt="" width="40" height="40">
+      <div>
+        <h1 data-i18n="extName"></h1>
+        <p class="lede" data-i18n="extDesc"></p>
+      </div>
+      <span id="msg" class="status" role="status"></span>
+    </header>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 data-i18n="appsHeading"></h2>
+        <span class="hint" data-i18n="autosaveHint"></span>
+      </div>
+
+      <div id="suggest" class="suggest" hidden>
+        <p class="hint"><strong data-i18n="suggestHeading"></strong> · <span data-i18n="suggestHint"></span></p>
+        <div id="chips" class="chips"></div>
+      </div>
+
+      <div class="table">
+        <div class="row head">
+          <span></span>
+          <span data-i18n="colName"></span>
+          <span data-i18n="colHosts"></span>
+          <span data-i18n="colHome"></span>
+          <span data-i18n="colColor"></span>
+          <span></span>
+        </div>
+        <div id="rows"></div>
+        <p id="emptyApps" class="empty" data-i18n="emptyApps" hidden></p>
+      </div>
+      <div class="table-foot">
+        <button id="addApp" class="ghost">+ <span data-i18n="addApp"></span></button>
+        <span class="spacer"></span>
+        <button id="import" class="link" data-i18n="importBtn"></button>
+        <button id="export" class="link" data-i18n="exportBtn"></button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint" data-i18n="appsHint"></p>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="rulesHeading"></h2>
+      <label class="switch"><input type="checkbox" id="dedupeAll"><span class="track"></span><span data-i18n="ruleDedupe"></span></label>
+      <label class="switch"><input type="checkbox" id="homeReuse"><span class="track"></span><span data-i18n="ruleHome"></span></label>
+      <label class="switch"><input type="checkbox" id="groupApps"><span class="track"></span><span data-i18n="ruleGroup"></span></label>
+      <label class="switch"><input type="checkbox" id="showBadge"><span class="track"></span><span data-i18n="ruleBadge"></span></label>
+      <p class="hint" data-i18n="rulesHint"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 data-i18n="shortcutsHeading"></h2>
+        <button id="shortcuts" class="link" data-i18n="shortcutChange"></button>
+      </div>
+      <dl id="keys" class="keys"></dl>
+    </section>
+
+    <p class="hint privacy" data-i18n="privacyNote"></p>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

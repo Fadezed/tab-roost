@@ -1,0 +1,224 @@
+{
+  "extName": {
+    "message": "Tab Roost"
+  },
+  "extDesc": {
+    "message": "Opening a page you already have switches back to its tab instead of making a copy. Sites you use daily get a tab group each."
+  },
+  "cmdTidy": {
+    "message": "Tidy up all tabs"
+  },
+  "tabsCount": {
+    "message": "{0} tabs"
+  },
+  "dupes": {
+    "message": "{0} duplicates"
+  },
+  "tidyAll": {
+    "message": "Tidy up"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "keepOne": {
+    "message": "Keep one"
+  },
+  "closeN": {
+    "message": "Close {0}"
+  },
+  "emptyTitle": {
+    "message": "Add the sites you use every day"
+  },
+  "emptyBody": {
+    "message": "Open one of them, then press Add at the top of this menu. Opening its home page again switches back to the tab you have, and its tabs collect in one group."
+  },
+  "closedMsg": {
+    "message": "Closed {0} duplicate tabs. Grouped {1}."
+  },
+  "noDupesMsg": {
+    "message": "No duplicates. Grouped {0}."
+  },
+  "keptMsg": {
+    "message": "{0}: closed {1} tabs."
+  },
+  "addedMsg": {
+    "message": "Added {0}."
+  },
+  "optTitle": {
+    "message": "Tab Roost settings"
+  },
+  "rulesHeading": {
+    "message": "Rules"
+  },
+  "ruleDedupe": {
+    "message": "Any site: when a new tab opens a page that is already open, switch to that tab"
+  },
+  "ruleHome": {
+    "message": "Your apps: when a new tab opens an app's home page, switch to the app's open tab on the same host"
+  },
+  "ruleGroup": {
+    "message": "Your apps: collect their tabs in a group named after the app"
+  },
+  "rulesHint": {
+    "message": "Only the first page a new tab opens is checked; moving around inside a tab, such as a sign-in round trip, is left alone. Pinned tabs, pop-up windows and the last tab of a window are never closed."
+  },
+  "appsHeading": {
+    "message": "Your apps"
+  },
+  "appsHint": {
+    "message": "Hosts are separated by commas. *.example.com also covers its subdomains. The home page opens when you click the app in the toolbar menu."
+  },
+  "colName": {
+    "message": "Name"
+  },
+  "colHosts": {
+    "message": "Hosts"
+  },
+  "colHome": {
+    "message": "Home page"
+  },
+  "colColor": {
+    "message": "Colour"
+  },
+  "hostsPlaceholder": {
+    "message": "app.example.com, *.example.com"
+  },
+  "homePlaceholder": {
+    "message": "https://app.example.com/"
+  },
+  "addApp": {
+    "message": "Add an app"
+  },
+  "remove": {
+    "message": "Remove"
+  },
+  "saved": {
+    "message": "Saved."
+  },
+  "importBtn": {
+    "message": "Import…"
+  },
+  "exportBtn": {
+    "message": "Export"
+  },
+  "imported": {
+    "message": "Imported and saved {0} apps."
+  },
+  "badFile": {
+    "message": "That file is not an app list: {0}"
+  },
+  "errNotList": {
+    "message": "the file must hold a list"
+  },
+  "errNoName": {
+    "message": "app {0} has no name"
+  },
+  "errDupName": {
+    "message": "two apps are named {0}"
+  },
+  "errNoHosts": {
+    "message": "{0} has no hosts"
+  },
+  "errBadHome": {
+    "message": "the home page of {0} must start with http:// or https://"
+  },
+  "privacyNote": {
+    "message": "Tab Roost keeps your settings in Chrome and sends nothing anywhere."
+  },
+  "color_blue": {
+    "message": "Blue"
+  },
+  "color_green": {
+    "message": "Green"
+  },
+  "color_orange": {
+    "message": "Orange"
+  },
+  "color_purple": {
+    "message": "Purple"
+  },
+  "color_pink": {
+    "message": "Pink"
+  },
+  "color_cyan": {
+    "message": "Cyan"
+  },
+  "color_yellow": {
+    "message": "Yellow"
+  },
+  "color_red": {
+    "message": "Red"
+  },
+  "color_grey": {
+    "message": "Grey"
+  },
+  "searchPlaceholder": {
+    "message": "Search apps and open tabs"
+  },
+  "currentSite": {
+    "message": "This site isn't one of your apps"
+  },
+  "addThisSite": {
+    "message": "Add"
+  },
+  "noResults": {
+    "message": "Nothing matches."
+  },
+  "undo": {
+    "message": "Undo"
+  },
+  "closeTab": {
+    "message": "Close tab"
+  },
+  "toggleTabs": {
+    "message": "Show or hide its tabs"
+  },
+  "closedTabs": {
+    "message": "Closed {0} tabs."
+  },
+  "ruleBadge": {
+    "message": "Show the number of duplicate tabs on the toolbar icon"
+  },
+  "suggestHeading": {
+    "message": "Open right now"
+  },
+  "suggestHint": {
+    "message": "Sites in your open tabs. Click one to add it as an app."
+  },
+  "dragHint": {
+    "message": "Drag, or use the arrow keys, to reorder"
+  },
+  "shortcutsHeading": {
+    "message": "Shortcuts"
+  },
+  "shortcutOpen": {
+    "message": "Open Tab Roost"
+  },
+  "shortcutTidy": {
+    "message": "Tidy up all tabs"
+  },
+  "shortcutChange": {
+    "message": "Change shortcuts"
+  },
+  "autosaveHint": {
+    "message": "Changes are saved as you type, once each app has a name and a host."
+  },
+  "emptyApps": {
+    "message": "No apps yet. Add one from the list above, or open a site and use the toolbar button."
+  },
+  "notSet": {
+    "message": "Not set"
+  },
+  "brand": {
+    "message": "Tab Roost"
+  },
+  "notOpen": {
+    "message": "Not open"
+  },
+  "failedMsg": {
+    "message": "That did not work. The list has been refreshed."
+  },
+  "errSave": {
+    "message": "Could not save: {0}"
+  }
+}

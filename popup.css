@@ -1,0 +1,103 @@
+/* Quiet, menu-like: neutral surfaces, one row per item, colour only where it means something. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f1f1f;
+  --muted: #6b6b6b;
+  --faint: #707070;
+  --line: #e8e8e8;
+  --hover: #f2f2f2;
+  --sel: #e9e9e9;
+  --field: #f4f4f4;
+  --accent: #a3471f;
+  --danger: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #292a2d; --fg: #e8eaed; --muted: #a8abb0; --faint: #9aa0a6; --line: #3c3d41;
+    --hover: #35363a; --sel: #3c3d41; --field: #202124; --accent: #f0a27a; --danger: #f28b82;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 320px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, li:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+header { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px 8px; }
+.brand { font-weight: 600; font-size: 13px; }
+.stats { display: flex; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats .warn { color: var(--accent); }
+
+.search { position: relative; margin: 0 10px 6px; }
+.search svg { position: absolute; left: 9px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+.search input {
+  width: 100%; height: 30px; padding: 0 8px 0 29px; border: 1px solid transparent; border-radius: 6px;
+  background: var(--field); color: var(--fg); font: inherit; outline: none;
+}
+.search input:focus { border-color: var(--faint); background: var(--bg); }
+.search input::placeholder { color: var(--faint); }
+.search input::-webkit-search-cancel-button { display: none; }
+
+.current { display: flex; align-items: center; gap: 9px; margin: 0 10px 4px; padding: 6px 6px 6px 8px; border-radius: 6px; background: var(--field); }
+.current[hidden], .empty[hidden], .none[hidden], .toast[hidden] { display: none; }
+.current .fav { width: 16px; height: 16px; }
+.current-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.current .label { font-size: 11px; color: var(--muted); }
+.current .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add { border: 1px solid var(--line); background: var(--bg); border-radius: 5px; padding: 3px 10px; white-space: nowrap; }
+.add:hover { background: var(--hover); }
+
+.empty { margin: 2px 14px 6px; }
+.empty-title { margin: 0 0 3px; font-weight: 600; }
+.empty-body { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.none { margin: 8px 14px; color: var(--muted); }
+
+.list { list-style: none; margin: 0; padding: 2px 4px; max-height: 380px; overflow-y: auto; }
+.item { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px 0 10px; border-radius: 6px; cursor: default; }
+.item:hover { background: var(--hover); }
+.item.sel { background: var(--sel); }
+.fav { width: 16px; height: 16px; border-radius: 3px; flex: none; }
+.fav.letter { display: grid; place-items: center; background: var(--line); color: var(--muted); font-size: 10px; font-weight: 600; line-height: 1; }
+.item .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.item .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .text.inline { flex-direction: row; align-items: baseline; gap: 10px; }
+.item .text.inline .name { flex: none; max-width: 45%; }
+.peek { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peek.idle { color: var(--faint); }
+.item .sub { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 14px; text-align: right; }
+.act { display: none; border: 0; background: none; color: var(--muted); border-radius: 4px; padding: 2px 6px; font-size: 12px; white-space: nowrap; flex: none; }
+.item:hover .act, .item.sel .act, .act:focus-visible, .act.confirm { display: inline-block; }
+.act:hover { color: var(--fg); background: var(--line); }
+.act.confirm { color: var(--danger); }
+.chev { width: 20px; height: 20px; padding: 2px; border: 0; background: none; color: var(--faint); border-radius: 4px; flex: none; }
+.chev:hover { color: var(--fg); background: var(--line); }
+.chev svg { width: 16px; height: 16px; transition: transform .12s; }
+.open > .item .chev svg { transform: rotate(90deg); }
+.close { width: 20px; height: 20px; border: 0; background: none; color: var(--faint); border-radius: 4px; padding: 0; visibility: hidden; flex: none; font-size: 15px; line-height: 1; }
+.item:hover .close, .item.sel .close { visibility: visible; }
+.close:hover { color: var(--danger); background: var(--line); }
+.sublist { list-style: none; margin: 0 0 2px; padding: 0; }
+.sublist .item { min-height: 28px; padding-left: 36px; }
+.sublist .fav { width: 14px; height: 14px; }
+.active-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); flex: none; }
+
+.toast { display: flex; align-items: center; gap: 8px; margin: 6px 10px 0; padding: 7px 10px; border-radius: 6px; background: var(--field); font-size: 12px; }
+.toast-text { flex: 1; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.toast-undo { border: 0; background: none; color: var(--fg); font-weight: 600; padding: 2px 4px; text-decoration: underline; text-underline-offset: 2px; }
+
+footer { display: flex; align-items: center; gap: 4px; padding: 4px; margin-top: 4px; border-top: 1px solid var(--line); }
+.tidy { flex: 1; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 10px; border: 0; background: none; border-radius: 6px; text-align: left; }
+.tidy:hover { background: var(--hover); }
+.key { font-size: 12px; color: var(--faint); letter-spacing: .05em; }
+.icon { width: 32px; height: 32px; border: 0; background: none; border-radius: 6px; display: grid; place-items: center; padding: 0; color: var(--muted); }
+.icon:hover { color: var(--fg); background: var(--hover); }
+.icon svg { width: 16px; height: 16px; }
+.icon circle { fill: var(--bg); }

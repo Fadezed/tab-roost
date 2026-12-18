@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span data-i18n="brand"></span>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="search">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+    <input id="q" type="search" aria-controls="list" autocomplete="off" spellcheck="false" data-i18n-placeholder="searchPlaceholder">
+  </div>
+
+  <div id="current" class="current" hidden>
+    <img class="fav" alt="" width="20" height="20">
+    <div class="current-text">
+      <span class="label" data-i18n="currentSite"></span>
+      <span class="host"></span>
+    </div>
+    <button class="add" data-i18n="addThisSite"></button>
+  </div>
+
+  <div id="empty" class="empty" hidden>
+    <p class="empty-title" data-i18n="emptyTitle"></p>
+    <p class="empty-body" data-i18n="emptyBody"></p>
+  </div>
+
+  <ul id="list" class="list"></ul>
+  <p id="none" class="none" data-i18n="noResults" hidden></p>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span class="toast-text"></span>
+    <button class="toast-undo" data-i18n="undo"></button>
+  </div>
+
+  <footer>
+    <button id="tidy" class="tidy">
+      <span data-i18n="tidyAll"></span>
+      <span class="key" id="tidyKey" hidden></span>
+    </button>
+    <button id="opts" class="icon" data-i18n-title="settings">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="1.8"/><circle cx="13" cy="10" r="1.8"/><circle cx="8" cy="15" r="1.8"/></svg>
+    </button>
+  </footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
