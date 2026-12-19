@@ -1,6 +1,6 @@
 // Shared by the background worker, the popup and the options page.
 // An "app" is a site you use every day: a name, the hosts it lives on,
-// its home page and the colour of its tab group.
+// its home page, the colour of its tab group and, if `single` is set, one tab for all of its pages.
 
 export const DEFAULT_SETTINGS = {
   dedupeAll: true, // any site: a new tab for a page that is already open switches to it
@@ -153,18 +153,24 @@ function closable(all, candidates) {
   return out;
 }
 
-// The tabs "Tidy up" would close: every copy of a page that is open more than once, except the one kept.
-export function duplicatesToClose(tabs) {
-  const byUrl = new Map();
+// The tabs "Tidy up" would close: every copy of a page that is open more than once, except the one kept,
+// and the extra tabs of an app that is set to one tab.
+export function duplicatesToClose(tabs, apps = []) {
+  const byKey = new Map();
+  const add = (k, t) => {
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(t);
+  };
   for (const t of tabs) {
     const key = normalize(t.url);
     if (!key) continue;
-    const k = `${t.incognito ? 'i' : 'n'}|${key}`;
-    if (!byUrl.has(k)) byUrl.set(k, []);
-    byUrl.get(k).push(t);
+    const mode = t.incognito ? 'i' : 'n';
+    const app = appOf(t.url, apps);
+    if (app?.single) add(`${mode}|app|${app.name}`, t);
+    else add(`${mode}|${key}`, t);
   }
   const candidates = [];
-  for (const same of byUrl.values()) {
+  for (const same of byKey.values()) {
     if (same.length < 2) continue;
     const keep = pickKeeper(same);
     candidates.push(...same.filter((t) => t.id !== keep.id));
@@ -183,7 +189,7 @@ export function keepOneTargets(tabs, apps, appName) {
 // Close tabs whose page is open twice, then group your apps' tabs.
 export async function tidyAll() {
   const { apps, settings } = await loadConfig();
-  const toClose = duplicatesToClose(await normalTabs());
+  const toClose = duplicatesToClose(await normalTabs(), apps);
   if (toClose.length) await chrome.tabs.remove(toClose.map((t) => t.id));
   let grouped = 0;
   if (settings.groupApps) {
@@ -247,6 +253,7 @@ export function validateApps(apps) {
     const hostsOk = Array.isArray(a.hosts) && a.hosts.every((h) => typeof h === 'string') && a.hosts.some((h) => h.trim());
     if (!hostsOk) return ['errNoHosts', name];
     if (a.home != null && a.home !== '' && !validHome(a.home)) return ['errBadHome', name];
+    if (a.single != null && typeof a.single !== 'boolean') return ['errNotList'];
   }
   return null;
 }

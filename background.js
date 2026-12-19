@@ -57,6 +57,25 @@ const navCount = new Map();
 // The navigation number of a tab's first page, until that page's final address has been checked.
 const firstNav = new Map();
 
+// The address each tab's newest navigation started with, to match an address Chrome reported before that start.
+const navUrl = new Map();
+// Tabs we asked to open a page in: resolved when that tab's navigation starts (it did not, if the page there
+// asked to stay, for example with unsaved changes).
+const navWaiters = new Map();
+function navStarts(tabId, ms = 4000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      navWaiters.delete(tabId);
+      resolve(false);
+    }, ms);
+    navWaiters.set(tabId, () => {
+      clearTimeout(timer);
+      navWaiters.delete(tabId);
+      resolve(true);
+    });
+  });
+}
+
 // Pages being brought back by Undo: their tabs are not closed again as duplicates.
 let restoring = { urls: [], until: 0 };
 function takeRestoring(url) {
@@ -67,6 +86,8 @@ function takeRestoring(url) {
   return true;
 }
 
+// Where a new tab's page should go instead: { tab, load }. `load` means open the page in that tab
+// (an app set to one tab); otherwise the tab already shows it and is only switched to.
 async function findReuseTarget(tab, url, apps, settings) {
   const byRecent = (a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0);
   const candidates = (await normalTabs()).filter((t) => t.id !== tab.id && t.incognito === tab.incognito && isWeb(t.url));
@@ -75,18 +96,25 @@ async function findReuseTarget(tab, url, apps, settings) {
   const key = normalize(url);
   if (settings.dedupeAll || app) {
     const same = candidates.filter((t) => normalize(t.url) === key).sort(byRecent);
-    if (same.length) return same[0];
+    if (same.length) return { tab: same[0], load: false };
   }
-  if (app && settings.homeReuse && isHome(url, app)) {
+  if (app && !app.single && settings.homeReuse && isHome(url, app)) {
     // Same origin only: an app can span several hosts (one per region or environment) and ports.
     const origin = new URL(url).origin;
     const ofApp = candidates.filter((t) => appOf(t.url, apps) === app && new URL(t.url).origin === origin).sort(byRecent);
-    if (ofApp.length) return ofApp[0];
+    if (ofApp.length) return { tab: ofApp[0], load: false };
+  }
+  if (app?.single) {
+    // Any page of the app goes to its one tab; Back there returns to the page it showed.
+    // Pinned tabs and tabs playing sound keep what they show.
+    const ofApp = candidates.filter((t) => appOf(t.url, apps) === app && !t.pinned && !t.audible).sort(byRecent);
+    if (ofApp.length) return { tab: ofApp[0], load: true };
   }
   return null;
 }
 
-// Switch to the tab that is already open and close this one. Returns true if it did.
+// Switch to the tab that is already open (opening the page there if it is an app's one tab) and close this one.
+// Returns true if it did.
 async function reuseIfPossible(tab, url, apps, settings, nav) {
   if (tab.pinned) return false;
   const target = await findReuseTarget(tab, url, apps, settings);
@@ -95,7 +123,22 @@ async function reuseIfPossible(tab, url, apps, settings, nav) {
   if (!now || now.pinned || navCount.get(tab.id) !== nav) return false;
   const siblings = await chrome.tabs.query({ windowId: now.windowId });
   if (siblings.length < 2) return false; // closing the only tab would close the window
-  await focusTab(target);
+  if (target.load) {
+    // Look at the app's tab again: it may have moved on, been pinned or closed since it was picked.
+    const there = await chrome.tabs.get(target.tab.id).catch(() => null);
+    if (!there || there.pinned || there.audible || there.incognito !== now.incognito || appOf(there.url, apps) !== appOf(url, apps)) return false;
+    const started = navStarts(there.id);
+    const moved = await chrome.tabs.update(there.id, { url, active: true }).catch(() => null);
+    // Close this tab only once the page is on its way in the other one. If that tab kept its page
+    // (it asked to stay, or went away), this tab stays with the page.
+    if (!moved || !(await started)) return false;
+    await chrome.windows.update(moved.windowId, { focused: true });
+    const last = await chrome.tabs.get(tab.id).catch(() => null);
+    if (!last || last.pinned || last.audible || navCount.get(tab.id) !== nav) return true;
+    await chrome.tabs.remove(tab.id);
+    return true;
+  }
+  await focusTab(target.tab);
   if (navCount.get(tab.id) !== nav) return false;
   await chrome.tabs.remove(tab.id);
   return true;
@@ -115,6 +158,8 @@ chrome.webNavigation.onBeforeNavigate.addListener((details) => {
   const { tabId, url } = details;
   const nav = (navCount.get(tabId) || 0) + 1;
   navCount.set(tabId, nav);
+  navUrl.set(tabId, url);
+  navWaiters.get(tabId)?.();
   queue(async () => {
     const seen = await getSeen();
     if (seen.has(tabId)) return;
@@ -133,15 +178,20 @@ chrome.webNavigation.onBeforeNavigate.addListener((details) => {
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (!changeInfo.url || !isWeb(changeInfo.url)) return;
   const url = changeInfo.url;
-  const nav = navCount.get(tabId);
+  let nav = navCount.get(tabId);
   queue(async () => {
     const seen = await getSeen();
     let check = false;
     if (!seen.has(tabId)) {
-      // The start of this navigation was not seen (the worker was asleep, for example).
+      // The start of this navigation was not seen: the worker was asleep, or the tab was made with its address
+      // (by another extension or app), when Chrome reports the address before the navigation starts.
+      // Its first navigation may have started since: count it only if it is that first one, to this address.
+      const n = navCount.get(tabId);
+      const first = n === nav || (nav === undefined && n === 1 && normalize(navUrl.get(tabId)) === normalize(url));
+      nav = n;
       seen.add(tabId);
       await setSeen(seen);
-      check = !takeRestoring(url);
+      check = first && !takeRestoring(url);
     } else {
       // Only the page the tab first opened, after its redirects, and only if the tab has not moved on.
       check = nav !== undefined && firstNav.get(tabId) === nav;
@@ -160,6 +210,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   navCount.delete(tabId);
+  navUrl.delete(tabId);
   firstNav.delete(tabId);
   queue(async () => {
     const seen = await getSeen();
@@ -208,9 +259,9 @@ function updateBadgeSoon() {
   badgeTimer = setTimeout(updateBadge, 400);
 }
 async function updateBadge() {
-  const { settings } = await loadConfig();
+  const { apps, settings } = await loadConfig();
   if (!settings.showBadge) return chrome.action.setBadgeText({ text: '' });
-  const dupes = duplicatesToClose(await normalTabs()).length;
+  const dupes = duplicatesToClose(await normalTabs(), apps).length;
   await chrome.action.setBadgeBackgroundColor({ color: '#b5532b' });
   await chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
   await chrome.action.setBadgeText({ text: dupes ? String(dupes) : '' });
@@ -219,6 +270,6 @@ chrome.tabs.onCreated.addListener(updateBadgeSoon);
 chrome.tabs.onRemoved.addListener(updateBadgeSoon);
 chrome.tabs.onUpdated.addListener((_id, info) => (info.url || info.pinned !== undefined || info.audible !== undefined) && updateBadgeSoon());
 chrome.tabs.onAttached.addListener(updateBadgeSoon);
-chrome.storage.onChanged.addListener((changes) => changes.settings && updateBadgeSoon());
+chrome.storage.onChanged.addListener((changes) => (changes.settings || changes.apps) && updateBadgeSoon());
 chrome.runtime.onStartup.addListener(updateBadgeSoon);
 chrome.runtime.onInstalled.addListener(updateBadgeSoon);

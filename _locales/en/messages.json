@@ -54,7 +54,7 @@
     "message": "Any site: when a new tab opens a page that is already open, switch to that tab"
   },
   "ruleHome": {
-    "message": "Your apps: when a new tab opens an app's home page, switch to the app's open tab on the same host"
+    "message": "Your apps: when a new tab opens an app's home page, switch to the app's tab that is already open at the same address"
   },
   "ruleGroup": {
     "message": "Your apps: collect their tabs in a group named after the app"
@@ -66,7 +66,7 @@
     "message": "Your apps"
   },
   "appsHint": {
-    "message": "Hosts are separated by commas. *.example.com also covers its subdomains. The home page opens when you click the app in the toolbar menu."
+    "message": "Hosts are separated by commas. *.example.com also covers its subdomains. The home page opens when you click the app in the toolbar menu. Tick One tab and every page of that site opens in the same tab; Back there returns to the page before."
   },
   "colName": {
     "message": "Name"
@@ -220,5 +220,23 @@
   },
   "errSave": {
     "message": "Could not save: {0}"
+  },
+  "colSingle": {
+    "message": "One tab"
+  },
+  "singleHint": {
+    "message": "Every page of this site opens in its one tab: a link opened elsewhere loads there, and Back in that tab returns to the page it showed. Tidy up also closes its extra tabs."
+  },
+  "ruleDedupeEg": {
+    "message": "Example: a pull request is open in one tab. You click the same link in a chat and Chrome switches back to that tab instead of opening a second one."
+  },
+  "ruleHomeEg": {
+    "message": "Example: Notion is open on a page. You open notion.so from a bookmark and land in that Notion tab, not on a fresh home page."
+  },
+  "ruleGroupEg": {
+    "message": "Example: every GitHub tab gathers in a group called GitHub, in the colour set in the list above. Groups you made yourself are left alone."
+  },
+  "ruleBadgeEg": {
+    "message": "Example: 2 on the icon means Tidy up (Alt+Shift+T) would close 2 tabs."
   }
 }

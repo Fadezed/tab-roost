@@ -199,7 +199,7 @@ function appRow(app, { withTabs }) {
 // ----- render -----
 function render() {
   const { apps, tabs, q } = state;
-  const dupes = duplicatesToClose(tabs).length;
+  const dupes = duplicatesToClose(tabs, apps).length;
   const stats = $('stats');
   stats.textContent = '';
   stats.append(el('span', '', t('tabsCount', tabs.length)));

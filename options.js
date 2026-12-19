@@ -143,6 +143,20 @@ function addRow(app = {}, { focus = false } = {}) {
     n.classList.toggle('bad', !!started && !n.value.trim());
     h.classList.toggle('bad', !!started && !h.value.trim());
   });
+  // One tab for all of the app's pages.
+  const singleCell = document.createElement('label');
+  singleCell.className = 'single';
+  singleCell.title = t('singleHint');
+  const single = document.createElement('input');
+  single.type = 'checkbox';
+  single.className = 'f-single';
+  single.checked = app.single === true;
+  single.setAttribute('aria-label', t('colSingle'));
+  single.addEventListener('change', scheduleSave);
+  const singleText = document.createElement('span');
+  singleText.textContent = t('colSingle');
+  singleCell.append(single, singleText);
+
   const name = field('f-name', app.name, 'colName');
   row.append(
     handle,
@@ -150,6 +164,7 @@ function addRow(app = {}, { focus = false } = {}) {
     field('f-hosts', (app.hosts || []).join(', '), 'colHosts', 'hostsPlaceholder'),
     field('f-home', app.home, 'colHome', 'homePlaceholder'),
     colorCell,
+    singleCell,
     remove,
   );
   setFav();
@@ -172,6 +187,7 @@ function collect() {
     };
     const home = row.querySelector('.f-home').value.trim();
     if (home) app.home = home;
+    if (row.querySelector('.f-single').checked) app.single = true;
     return app;
   });
 }
