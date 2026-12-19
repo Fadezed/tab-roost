@@ -9,7 +9,7 @@
 - 图标：`icons/128.png`（陶土色小鸟，源文件 `icons/icon.svg`）
 - 截图：1280×800，3 张（工具栏菜单、展开某个网站的标签、设置页），本机 `design/store/out/`，不进仓库
 - 小宣传图：440×280，同上
-- 官网：https://github.com/Fadezed/tab-roost
+- 官方网址 / 首页网址：https://www.fadezed.com/tab-roost/
 - 支持：https://github.com/Fadezed/tab-roost/issues
 
 ### Description (English)
@@ -22,6 +22,7 @@ What you get
 • Fewer duplicate tabs: a new tab for a page that is already open switches to the open one. Single-page app routes (#/…) count as different pages.
 • Apps come home: in each window, the tabs of each tool you use every day gather in its own tab group.
 • Gentle with sign-in: only the first page a new tab opens is checked, so single sign-on and other redirects inside a tab are left alone. Pinned tabs, pop-up windows, tabs playing sound and the last tab of a window are never closed.
+• One tab for a site, if you like: tick "One tab" for an app and its links open in the tab it already has, wherever you click them. Back in that tab returns to the page before, and if that page has unsaved changes and you choose to stay, the link keeps its own tab.
 • Toolbar menu (Alt+Shift+R): search your apps and open web pages, switch with the keyboard, see each app's tabs, keep only one, or add the site you are on.
 • Tidy up (Alt+Shift+T): close duplicate tabs and group your apps in one go.
 • Undo: right after closing tabs from the menu, Undo reopens those same tabs. Text you had typed into a closed page may not come back.
@@ -39,6 +40,7 @@ Open source (MIT): https://github.com/Fadezed/tab-roost
 • 少开重复标签：新开的页面如果已经开着，直接切过去。单页应用里不同的 #/ 路由算不同页面。
 • 常用网站归巢：每个窗口里，每个常用网站的标签归进各自的分组。
 • 尽量不打扰登录：只在新标签第一次打开页面时判断，扫码登录、单点登录这类在同一个标签里的跳转不管；固定标签、弹出窗口、正在放声音的标签和窗口里最后一个标签不会被关掉。
+• 一个网站只开一个标签（可选）：给常用网站勾上“只开一个”，不管从哪里点开它的链接，都会在它已开的那个标签里打开；在那个标签里按后退能回到之前的页面。如果那个页面有没保存的内容，你选择留下，新链接会留在自己的标签里。
 • 工具栏菜单（Alt+Shift+R）：搜索常用网站和已开的网页，键盘切换，展开看每个网站的标签，只留一个，添加当前网站。
 • 整理全部（Alt+Shift+T）：一次关掉重复标签，并把常用网站归组。
 • 可撤销：从菜单里关掉标签后，马上点“撤销”能重新打开这几个标签；页面里没保存的输入不一定能找回。
