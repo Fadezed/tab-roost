@@ -11,14 +11,28 @@ document.title = t('optTitle');
 
 const gripSvg = '<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="5" cy="3" r="1.2"/><circle cx="9" cy="3" r="1.2"/><circle cx="5" cy="7" r="1.2"/><circle cx="9" cy="7" r="1.2"/><circle cx="5" cy="11" r="1.2"/><circle cx="9" cy="11" r="1.2"/></svg>';
 
-let lastSaved = '';
+// The list as it is in Chrome, as JSON, and the same list as objects.
+let lastSaved = '[]';
+const savedApps = () => JSON.parse(lastSaved);
+
+// ----- what just happened, at the bottom of the window -----
 let statusTimer;
-function say(text, isError = false) {
-  const m = $('msg');
-  m.textContent = text;
-  m.classList.toggle('err', isError);
+let draftShown = false; // the note about rows that are not saved yet is what the box shows
+// undo: a function that puts things back; error and sticky messages stay until the next one.
+function say(text, { error = false, sticky = false, undo = null } = {}) {
   clearTimeout(statusTimer);
-  if (!isError) statusTimer = setTimeout(() => (m.textContent = ''), 2000);
+  draftShown = false;
+  const box = $('snack');
+  box.hidden = !text;
+  box.classList.toggle('err', error);
+  $('msg').textContent = text;
+  const btn = $('snackUndo');
+  btn.hidden = !undo;
+  btn.onclick = undo && (async () => {
+    btn.hidden = true;
+    await undo();
+  });
+  if (text && !error && !sticky) statusTimer = setTimeout(() => (box.hidden = true), undo ? 8000 : 1600);
 }
 
 function favicon(pageUrl) {
@@ -29,9 +43,11 @@ function favicon(pageUrl) {
 }
 
 // ----- rows -----
-function addRow(app = {}, { focus = false } = {}) {
+// saved: true when the app is in Chrome already (the row then remembers it, see saveNow).
+function addRow(app = {}, { focus = false, saved = false, before = null } = {}) {
   const row = document.createElement('div');
   row.className = 'row';
+  row._saved = saved ? app : null;
 
   const handle = document.createElement('span');
   handle.className = 'handle';
@@ -48,7 +64,7 @@ function addRow(app = {}, { focus = false } = {}) {
     if (e.key === 'ArrowUp') other.before(row);
     else other.after(row);
     handle.focus();
-    scheduleSave();
+    saveNow();
   });
   const fav = document.createElement('img');
   fav.alt = '';
@@ -81,7 +97,7 @@ function addRow(app = {}, { focus = false } = {}) {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       row.classList.remove('dragging');
-      scheduleSave();
+      saveNow();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -100,7 +116,19 @@ function addRow(app = {}, { focus = false } = {}) {
       if (cls !== 'f-name') setFav();
       scheduleSave();
     });
+    i.addEventListener('change', flushSave); // the field was left: do not wait for the timer
     return i;
+  };
+  // In a narrow window the field's name is shown next to it; in the table the heading names the column.
+  const labelled = (cls, input, label) => {
+    const wrap = document.createElement('span');
+    wrap.className = `fld ${cls}`;
+    const name = document.createElement('span');
+    name.className = 'fld-label';
+    name.setAttribute('aria-hidden', 'true');
+    name.textContent = t(label);
+    wrap.append(name, input);
+    return wrap;
   };
 
   const colorCell = document.createElement('span');
@@ -120,7 +148,7 @@ function addRow(app = {}, { focus = false } = {}) {
   const paint = () => (dot.style.background = COLOR_HEX[select.value]);
   select.addEventListener('change', () => {
     paint();
-    scheduleSave();
+    saveNow();
   });
   paint();
   colorCell.append(dot, select);
@@ -129,11 +157,8 @@ function addRow(app = {}, { focus = false } = {}) {
   remove.className = 'remove';
   remove.textContent = '×';
   remove.title = t('remove');
-  remove.addEventListener('click', () => {
-    row.remove();
-    syncEmpty();
-    scheduleSave();
-  });
+  remove.setAttribute('aria-label', t('remove'));
+  remove.addEventListener('click', () => removeRow(row));
 
   row.addEventListener('focusout', (e) => {
     if (row.contains(e.relatedTarget)) return;
@@ -152,8 +177,9 @@ function addRow(app = {}, { focus = false } = {}) {
   single.className = 'f-single';
   single.checked = app.single === true;
   single.setAttribute('aria-label', t('colSingle'));
-  single.addEventListener('change', scheduleSave);
+  single.addEventListener('change', () => saveNow());
   const singleText = document.createElement('span');
+  singleText.setAttribute('aria-hidden', 'true');
   singleText.textContent = t('colSingle');
   singleCell.append(single, singleText);
 
@@ -161,111 +187,239 @@ function addRow(app = {}, { focus = false } = {}) {
   row.append(
     handle,
     name,
-    field('f-hosts', (app.hosts || []).join(', '), 'colHosts', 'hostsPlaceholder'),
-    field('f-home', app.home, 'colHome', 'homePlaceholder'),
+    labelled('hosts', field('f-hosts', (app.hosts || []).join(', '), 'colHosts', 'hostsPlaceholder'), 'colHosts'),
+    labelled('home', field('f-home', app.home, 'colHome', 'homePlaceholder'), 'colHome'),
     colorCell,
     singleCell,
     remove,
   );
   setFav();
-  $('rows').append(row);
+  row._refresh = () => {
+    paint();
+    setFav();
+  };
+  $('rows').insertBefore(row, before);
   syncEmpty();
   if (focus) name.focus();
   return row;
+}
+
+// Removing takes effect at once and can be undone for a few seconds.
+function removeRow(row) {
+  const app = row._saved || readRow(row);
+  const next = row.nextElementSibling;
+  row.remove();
+  syncEmpty();
+  // Save first, then say what happened: the offer to undo must not be replaced by "Saved."
+  saveNow().then((saved) => {
+    if (!saved) {
+      // Another row holds the save back (its message is showing): this one stays until that is sorted out,
+      // or it would vanish from the page while Chrome still has it.
+      $('rows').insertBefore(row, next?.isConnected ? next : null);
+      syncEmpty();
+      return;
+    }
+    if (!app.name && !app.hosts.length) return; // an empty row: nothing to bring back
+    say(t('removedMsg', app.name || app.hosts[0]), {
+      undo: async () => {
+        addRow(app, { before: next?.isConnected ? next : null });
+        if (await saveNow()) say(t('undoneMsg'));
+      },
+    });
+  });
 }
 
 function syncEmpty() {
   $('emptyApps').hidden = $('rows').children.length > 0;
 }
 
+function readRow(row) {
+  const app = {
+    name: row.querySelector('.f-name').value.trim(),
+    color: row.querySelector('.f-color').value,
+    hosts: row.querySelector('.f-hosts').value.split(/[,，\s]+/).map((h) => h.trim().toLowerCase()).filter(Boolean),
+  };
+  const home = row.querySelector('.f-home').value.trim();
+  if (home) app.home = home;
+  if (row.querySelector('.f-single').checked) app.single = true;
+  return app;
+}
+
+// True if a row still shows the app as it was saved (whatever the order of the keys in the saved copy).
+function unchanged(row) {
+  const a = readRow(row);
+  const b = row._saved;
+  return !!b && a.name === b.name && a.color === b.color && a.hosts.join() === (b.hosts || []).map((h) => String(h).trim().toLowerCase()).join()
+    && (a.home || '') === (b.home || '') && !!a.single === (b.single === true);
+}
+
+// Show an app that changed somewhere else in the row it already has (the row stays where it is,
+// with the cursor in it if it had it).
+function showApp(row, app) {
+  row._saved = app;
+  const set = (cls, value) => {
+    const i = row.querySelector(cls);
+    if (i.value !== value) i.value = value;
+    i.classList.remove('bad');
+  };
+  set('.f-name', app.name || '');
+  set('.f-hosts', (app.hosts || []).join(', '));
+  set('.f-home', app.home || '');
+  if (COLORS.includes(app.color)) row.querySelector('.f-color').value = app.color;
+  row.querySelector('.f-single').checked = app.single === true;
+  row._refresh();
+}
+
 function collect() {
-  return [...document.querySelectorAll('#rows .row')].map((row) => {
-    const app = {
-      name: row.querySelector('.f-name').value.trim(),
-      color: row.querySelector('.f-color').value,
-      hosts: row.querySelector('.f-hosts').value.split(/[,，\s]+/).map((h) => h.trim().toLowerCase()).filter(Boolean),
-    };
-    const home = row.querySelector('.f-home').value.trim();
-    if (home) app.home = home;
-    if (row.querySelector('.f-single').checked) app.single = true;
-    return app;
-  });
+  return [...document.querySelectorAll('#rows .row')].map(readRow);
 }
 
 function fill(apps) {
   $('rows').textContent = '';
-  for (const a of apps) addRow(a);
+  for (const a of apps) addRow(a, { saved: true });
   syncEmpty();
 }
 
 // ----- save as you type -----
 let saveTimer;
+let savePending = false;
 function scheduleSave() {
   clearTimeout(saveTimer);
+  savePending = true;
   saveTimer = setTimeout(saveNow, 500);
 }
+// Save what is waiting for the timer, now: a field was left, or the page is going away.
+function flushSave() {
+  if (savePending) saveNow();
+}
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushSave());
 
-// Returns true once the list in Chrome matches the page.
+// Saves every app that has a name and a host. A row that is still being filled in does not hold the
+// others back: it waits as a draft, and an app whose name or host was cleared for a moment keeps the
+// values it was last saved with. Returns true once the list in Chrome matches the finished rows.
 async function saveNow() {
   clearTimeout(saveTimer);
+  savePending = false;
   const rows = [...document.querySelectorAll('#rows .row')];
-  const apps = collect();
-  // A row that is still being filled in (or emptied to be retyped) holds the save back,
-  // so an app is never dropped just because its name was cleared for a moment.
-  if (apps.some((a) => (a.name || a.hosts.length || a.home) && !(a.name && a.hosts.length))) return false;
-  const keep = apps.filter((a) => a.name && a.hosts.length);
-  const err = validateApps(keep);
+  const list = [];
+  const done = []; // [row, app] for rows saved as they are now
+  let drafts = 0;
+  for (const row of rows) {
+    const app = readRow(row);
+    if (app.name && app.hosts.length) {
+      list.push(app);
+      done.push([row, app]);
+    } else if (app.name || app.hosts.length || app.home) {
+      drafts++;
+      if (row._saved) list.push(row._saved);
+    } else if (row._saved) {
+      drafts++; // an app with every field cleared: kept until it is removed with the × button
+      list.push(row._saved);
+    }
+  }
+  // Says how many rows are waiting, if any. Returns true if it said so.
+  const draftNote = () => {
+    if (drafts) {
+      say(t('draftMsg', drafts), { sticky: true });
+      draftShown = true;
+    } else if (draftShown) {
+      say(''); // the row it was about has been finished or emptied
+    }
+    return drafts > 0;
+  };
+  const err = validateApps(list);
   if (err) {
-    const badRow = rows[apps.findIndex((a) => a.name === err[1])];
+    const badRow = done.find(([, a]) => a.name === err[1])?.[0];
     const field = { errDupName: '.f-name', errBadHome: '.f-home' }[err[0]];
     badRow?.querySelector(field)?.classList.add('bad');
-    say(t(err[0], ...err.slice(1)), true);
+    say(t(err[0], ...err.slice(1)), { error: true });
     return false;
   }
-  $('msg').classList.contains('err') && say('');
-  const json = JSON.stringify(keep);
-  if (json === lastSaved) return true;
+  if ($('snack').classList.contains('err')) say('');
+  const json = JSON.stringify(list);
+  if (json === lastSaved) {
+    draftNote();
+    return true;
+  }
+  // Apps renamed on this page: their open tab groups take the new name.
+  const pairs = done.filter(([row, a]) => row._saved && row._saved.name !== a.name).map(([row, a]) => [row._saved.name, a.name]);
+  const before = lastSaved;
+  lastSaved = json; // set first: Chrome reports the change back to this page, which must know it as its own
   try {
-    await saveApps(keep);
+    await saveApps(list);
   } catch (e) {
-    say(t('errSave', e.message || String(e)), true);
+    lastSaved = before;
+    say(t('errSave', e.message || String(e)), { error: true });
     return false;
   }
-  lastSaved = json;
-  say(t('saved'));
+  for (const [row, a] of done) row._saved = a;
+  if (pairs.length) chrome.runtime.sendMessage({ type: 'renamed', pairs }).catch(() => {});
+  if (!draftNote()) say(t('saved'));
   renderSuggestions();
   return true;
 }
 
 for (const f of FLAGS) {
   $(f).addEventListener('change', async () => {
-    const settings = Object.fromEntries(FLAGS.map((k) => [k, $(k).checked]));
     try {
-      await chrome.storage.sync.set({ settings });
+      // Only this switch changes: the others may have been set in another window since this page loaded.
+      const { settings } = await loadConfig();
+      await chrome.storage.sync.set({ settings: { ...settings, [f]: $(f).checked } });
       say(t('saved'));
     } catch (e) {
-      say(t('errSave', e.message || String(e)), true);
+      $(f).checked = !$(f).checked; // not saved: show the switch as it still is
+      say(t('errSave', e.message || String(e)), { error: true });
     }
   });
 }
 
-// An app added from the toolbar while this page is open shows up here too.
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'sync' || !changes.apps) return;
+// The list or the rules changed somewhere else (the toolbar menu, another settings window, another device):
+// this page follows, so its next save does not bring back what was removed or changed there.
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'sync') return;
+  if (changes.settings) {
+    const { settings } = await loadConfig();
+    for (const f of FLAGS) $(f).checked = !!settings[f];
+  }
+  if (!changes.apps) return;
   const incoming = changes.apps.newValue || [];
   const json = JSON.stringify(incoming);
   if (json === lastSaved) return;
-  const editing = $('rows').contains(document.activeElement) || collect().some((a) => !(a.name && a.hosts.length));
-  if (editing) {
-    // Keep what is being typed; just add the apps that were added elsewhere since the last save
-    // (an app renamed on this page is not one of them).
-    const known = new Set([...JSON.parse(lastSaved || '[]'), ...collect()].map((a) => a.name));
-    for (const a of incoming) if (!known.has(a.name)) addRow(a);
-    scheduleSave();
-  } else {
-    lastSaved = json;
-    fill(incoming);
+  lastSaved = json;
+  // Rows changed here since they were saved, and rows not saved yet, stay as they are. Every other row
+  // takes what the new list says, in the new list's order; a row whose app is gone from the list goes too.
+  const rows = [...$('rows').children];
+  const edited = new Set(rows.filter((r) => !unchanged(r)));
+  const byName = new Map(rows.filter((r) => r._saved).map((r) => [r._saved.name, r]));
+  const next = [];
+  for (const app of incoming) {
+    const row = byName.get(app.name);
+    if (!row) {
+      next.push(addRow(app, { saved: true }));
+    } else {
+      byName.delete(app.name);
+      if (edited.has(row)) row._saved = app; // what Chrome has for it now; what is typed here is saved over it next
+      else showApp(row, app);
+      next.push(row);
+    }
   }
+  const rest = rows.filter((r) => !next.includes(r) && edited.has(r));
+  for (const r of rows) if (!next.includes(r) && !rest.includes(r)) r.remove();
+  const want = [...next, ...rest];
+  const have = [...$('rows').children];
+  if (want.length !== have.length || want.some((r, i) => r !== have[i])) {
+    // Moving a row takes the cursor out of it: put it back where it was.
+    const at = document.activeElement;
+    const sel = at?.matches?.('input[type=text]') ? [at.selectionStart, at.selectionEnd] : null;
+    $('rows').append(...want);
+    if (at && $('rows').contains(at)) {
+      at.focus();
+      if (sel) at.setSelectionRange(...sel);
+    }
+  }
+  syncEmpty();
+  if (want.some((r) => r._saved && !unchanged(r))) scheduleSave();
   renderSuggestions();
 });
 
@@ -309,8 +463,9 @@ async function renderSuggestions() {
 // ----- import / export -----
 $('addApp').addEventListener('click', () => addRow({}, { focus: true }));
 
+// The file holds the list as it is saved, so it can always be imported again.
 $('export').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(collect(), null, 2) + '\n'], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(savedApps(), null, 2) + '\n'], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'tab-roost-apps.json';
@@ -318,22 +473,87 @@ $('export').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+// An app in a file counts as one you have if it has the same name (whatever the capitals) or shares a host.
+function alreadyHave(app, mine) {
+  const name = app.name.trim().toLowerCase();
+  const hosts = new Set(app.hosts.map((h) => h.trim().toLowerCase()));
+  return mine.some((m) => m.name.trim().toLowerCase() === name || m.hosts.some((h) => hosts.has(String(h).trim().toLowerCase())));
+}
+
+// Chrome gets the new list first; the page changes only once that worked. Undo puts back the rows as they
+// were, with rows that were not saved yet.
+async function replaceList(list) {
+  const apps = list.map((a) => ({ ...a, name: a.name.trim() }));
+  const rows = [...$('rows').children];
+  const before = lastSaved;
+  lastSaved = JSON.stringify(apps);
+  try {
+    await saveApps(apps);
+  } catch (e) {
+    lastSaved = before;
+    return say(t('errSave', e.message || String(e)), { error: true });
+  }
+  fill(apps);
+  renderSuggestions();
+  say(before === '[]' ? t('imported', list.length) : t('importedReplaced', list.length), {
+    undo: async () => {
+      $('rows').replaceChildren(...rows);
+      syncEmpty();
+      if (await saveNow()) say(t('undoneMsg'));
+    },
+  });
+}
+
 $('import').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async () => {
   const file = $('file').files[0];
   $('file').value = '';
+  $('importAsk').hidden = true;
   if (!file) return;
   let list;
   try {
     list = JSON.parse(await file.text());
   } catch (e) {
-    return say(t('badFile', e.message), true);
+    return say(t('badFile', e.message), { error: true });
   }
   const err = validateApps(list);
-  if (err) return say(t('badFile', t(err[0], ...err.slice(1))), true);
-  fill(list);
-  if (await saveNow()) say(t('imported', list.length));
+  if (err) return say(t('badFile', t(err[0], ...err.slice(1))), { error: true });
+  if (!(await saveNow())) return; // finish what is on the page first
+  const mine = savedApps();
+  if (!mine.length) return replaceList(list);
+  // You have a list already: adding the new ones is the safe choice, replacing has to be chosen.
+  const fresh = list.filter((a) => !alreadyHave(a, mine));
+  $('importText').textContent = t('importAsk', list.length, fresh.length, list.length - fresh.length);
+  $('importAdd').textContent = t('importAdd', fresh.length);
+  $('importAdd').hidden = !fresh.length;
+  $('importAsk').hidden = false;
+  $('importAdd').onclick = async () => {
+    $('importAsk').hidden = true;
+    const names = new Set(mine.map((a) => a.name));
+    const rows = fresh.map((a) => {
+      let name = a.name.trim();
+      while (names.has(name)) name += ' 2';
+      names.add(name);
+      return addRow({ ...a, name });
+    });
+    if (await saveNow()) {
+      say(t('importedAdded', fresh.length), {
+        undo: async () => {
+          for (const r of rows) r.remove();
+          syncEmpty();
+          if (await saveNow()) say(t('undoneMsg'));
+        },
+      });
+    }
+  };
+  $('importReplace').onclick = () => {
+    $('importAsk').hidden = true;
+    replaceList(list);
+  };
+  $('importAsk').scrollIntoView({ block: 'nearest' });
+  ($('importAdd').hidden ? $('importReplace') : $('importAdd')).focus();
 });
+$('importCancel').addEventListener('click', () => ($('importAsk').hidden = true));
 
 // ----- shortcuts -----
 async function renderShortcuts() {
@@ -353,6 +573,18 @@ async function renderShortcuts() {
   }
 }
 $('shortcuts').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+
+// ----- first run, footer -----
+// Opened once by the background worker right after install, with ?welcome=1.
+if (new URLSearchParams(location.search).has('welcome')) {
+  $('welcome').hidden = false;
+  $('welcomeClose').addEventListener('click', () => {
+    $('welcome').hidden = true;
+    history.replaceState(null, '', location.pathname);
+  });
+}
+$('version').textContent = `Tab Roost ${chrome.runtime.getManifest().version}`;
+$('footSite').href = chrome.i18n.getUILanguage().startsWith('zh') ? 'https://www.fadezed.com/zh/tab-roost/' : 'https://www.fadezed.com/tab-roost/';
 
 // ----- start -----
 loadConfig().then(({ apps, settings }) => {

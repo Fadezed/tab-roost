@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "Tab Roost"
+    "message": "Tab Roost – Duplicate Tab Switcher"
   },
   "extDesc": {
-    "message": "Opening a page you already have switches back to its tab instead of making a copy. Sites you use daily get a tab group each."
+    "message": "Stops duplicate tabs: opening a page you already have switches back to its tab. Sites you use daily get their own tab group."
   },
   "cmdTidy": {
     "message": "Tidy up all tabs"
@@ -30,13 +30,13 @@
     "message": "Add the sites you use every day"
   },
   "emptyBody": {
-    "message": "Open one of them, then press Add at the top of this menu. Opening its home page again switches back to the tab you have, and its tabs collect in one group."
+    "message": "Add a site and opening it again takes you back to the tab you have; its tabs collect in one group. Open the sites you use every day and they are listed here."
   },
   "closedMsg": {
     "message": "Closed {0} duplicate tabs. Grouped {1}."
   },
   "noDupesMsg": {
-    "message": "No duplicates. Grouped {0}."
+    "message": "No duplicates to close. Grouped {0}."
   },
   "keptMsg": {
     "message": "{0}: closed {1} tabs."
@@ -51,22 +51,19 @@
     "message": "Rules"
   },
   "ruleDedupe": {
-    "message": "Any site: when a new tab opens a page that is already open, switch to that tab"
+    "message": "Any site: opening a page that is already open switches to its tab"
   },
   "ruleHome": {
-    "message": "Your apps: when a new tab opens an app's home page, switch to the app's tab that is already open at the same address"
+    "message": "Your apps: opening an app's home page switches to the tab the app already has"
   },
   "ruleGroup": {
-    "message": "Your apps: collect their tabs in a group named after the app"
+    "message": "Your apps: group their tabs by app"
   },
   "rulesHint": {
-    "message": "Only the first page a new tab opens is checked; moving around inside a tab, such as a sign-in round trip, is left alone. Pinned tabs, pop-up windows and the last tab of a window are never closed."
+    "message": "Only the first page a new tab opens is checked; moving around inside a tab, such as a sign-in round trip, is left alone. A tab you duplicate or reopen is kept, and a tab opened in the background never pulls you away. If you are sent back and open the page again within 10 seconds, that copy stays. Pinned tabs, tabs playing sound, pop-up windows and the last tab of a window are never closed."
   },
   "appsHeading": {
     "message": "Your apps"
-  },
-  "appsHint": {
-    "message": "Hosts are separated by commas. *.example.com also covers its subdomains. The home page opens when you click the app in the toolbar menu. Tick One tab and every page of that site opens in the same tab; Back there returns to the page before."
   },
   "colName": {
     "message": "Name"
@@ -123,7 +120,7 @@
     "message": "the home page of {0} must start with http:// or https://"
   },
   "privacyNote": {
-    "message": "Tab Roost keeps your settings in Chrome and sends nothing anywhere."
+    "message": "Your settings are kept by Chrome and sync between your own devices if Chrome sync is on. Tab Roost collects nothing."
   },
   "color_blue": {
     "message": "Blue"
@@ -153,10 +150,7 @@
     "message": "Grey"
   },
   "searchPlaceholder": {
-    "message": "Search apps and open tabs"
-  },
-  "currentSite": {
-    "message": "This site isn't one of your apps"
+    "message": "Search sites and tabs"
   },
   "addThisSite": {
     "message": "Add"
@@ -177,7 +171,7 @@
     "message": "Closed {0} tabs."
   },
   "ruleBadge": {
-    "message": "Show the number of duplicate tabs on the toolbar icon"
+    "message": "Toolbar icon: show the number of duplicate tabs"
   },
   "suggestHeading": {
     "message": "Open right now"
@@ -201,7 +195,7 @@
     "message": "Change shortcuts"
   },
   "autosaveHint": {
-    "message": "Changes are saved as you type, once each app has a name and a host."
+    "message": "Saved as you type."
   },
   "emptyApps": {
     "message": "No apps yet. Add one from the list above, or open a site and use the toolbar button."
@@ -225,18 +219,129 @@
     "message": "One tab"
   },
   "singleHint": {
-    "message": "Every page of this site opens in its one tab: a link opened elsewhere loads there, and Back in that tab returns to the page it showed. Tidy up also closes its extra tabs."
+    "message": "Pages of this site that open in a new tab in front of you load in its one tab instead, and Back there returns to the page it showed. A link you open in the background keeps its own tab. Tabs it already has stay until you choose Keep one in the toolbar menu."
   },
   "ruleDedupeEg": {
-    "message": "Example: a pull request is open in one tab. You click the same link in a chat and Chrome switches back to that tab instead of opening a second one."
+    "message": "Example: a pull request is open in one tab. You click the same link in a chat and land on that tab instead of a second one, whichever window it is in. With this off, only your apps do this."
   },
   "ruleHomeEg": {
     "message": "Example: Notion is open on a page. You open notion.so from a bookmark and land in that Notion tab, not on a fresh home page."
   },
   "ruleGroupEg": {
-    "message": "Example: every GitHub tab gathers in a group called GitHub, in the colour set in the list above. Groups you made yourself are left alone."
+    "message": "Example: every GitHub tab in a window gathers in a group called GitHub, in the colour set in the list above. Groups you made under other names are left alone, and a tab you drag out of its group stays out until you tidy up."
   },
   "ruleBadgeEg": {
-    "message": "Example: 2 on the icon means Tidy up (Alt+Shift+T) would close 2 tabs."
+    "message": "Example: 2 on the icon means Tidy up (Alt+Shift+T) would close 2 tabs. The icon also shows ↩ for a moment when you are switched back to a tab."
+  },
+  "optHeading": {
+    "message": "Tab Roost"
+  },
+  "clearSearch": {
+    "message": "Clear"
+  },
+  "addThisSiteHint": {
+    "message": "Add this site to your apps"
+  },
+  "addManually": {
+    "message": "Add a site by hand…"
+  },
+  "dupesHint": {
+    "message": "See which tabs are duplicates"
+  },
+  "dupesTitle": {
+    "message": "Duplicate tabs"
+  },
+  "tagKeep": {
+    "message": "stays"
+  },
+  "tagDupe": {
+    "message": "duplicate"
+  },
+  "tagHeld": {
+    "message": "not closed"
+  },
+  "closeDupes": {
+    "message": "Close {0} duplicates"
+  },
+  "back": {
+    "message": "Back"
+  },
+  "singleBadge": {
+    "message": "One tab: every page of this site opens in the same tab"
+  },
+  "moreResults": {
+    "message": "{0} more. Keep typing to narrow it down."
+  },
+  "restoredSome": {
+    "message": "Reopened {0}. {1} could not be brought back."
+  },
+  "justClosed": {
+    "message": "Closed {0} tabs just now."
+  },
+  "pauseHint": {
+    "message": "Pause for {0} minutes: no tab is switched or closed for you"
+  },
+  "pausedMsg": {
+    "message": "Paused: no switching for {0} more min."
+  },
+  "resume": {
+    "message": "Resume"
+  },
+  "hintHosts": {
+    "message": "Hosts: separate several with commas. *.example.com also covers its subdomains."
+  },
+  "hintHome": {
+    "message": "Home page: what the toolbar menu opens when the app has no tab yet. Opening this address again takes you back to the app's tab."
+  },
+  "hintSingle": {
+    "message": "One tab: a page of that site opened in a new tab loads in the tab the site already has, and Back there returns to the page before. Links opened in the background keep their own tab."
+  },
+  "draftMsg": {
+    "message": "{0} not saved yet: an app needs a name and a host."
+  },
+  "removedMsg": {
+    "message": "Removed {0}."
+  },
+  "importAsk": {
+    "message": "This file has {0} apps: {1} new, {2} you already have."
+  },
+  "importAdd": {
+    "message": "Add the {0} new ones"
+  },
+  "importReplace": {
+    "message": "Replace my list"
+  },
+  "importCancel": {
+    "message": "Cancel"
+  },
+  "importedAdded": {
+    "message": "Added {0} apps."
+  },
+  "importNothing": {
+    "message": "You already have every app in this file."
+  },
+  "welcomeTitle": {
+    "message": "Tab Roost is at work"
+  },
+  "welcomeBody": {
+    "message": "From now on, opening a page that is already open takes you back to its tab. Add the sites you use every day below and each gets its own tab group. Pin the bird to the toolbar to reach the menu."
+  },
+  "welcomeClose": {
+    "message": "Got it"
+  },
+  "footSite": {
+    "message": "Website"
+  },
+  "footFeedback": {
+    "message": "Report a problem"
+  },
+  "footRate": {
+    "message": "Rate it"
+  },
+  "importedReplaced": {
+    "message": "Replaced your list with {0} apps."
+  },
+  "undoneMsg": {
+    "message": "Put back."
   }
 }

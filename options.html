@@ -10,11 +10,18 @@
     <header class="top">
       <img src="icons/128.png" alt="" width="40" height="40">
       <div>
-        <h1 data-i18n="extName"></h1>
+        <h1 data-i18n="optHeading"></h1>
         <p class="lede" data-i18n="extDesc"></p>
       </div>
-      <span id="msg" class="status" role="status"></span>
     </header>
+
+    <section id="welcome" class="card welcome" hidden>
+      <div>
+        <h2 data-i18n="welcomeTitle"></h2>
+        <p data-i18n="welcomeBody"></p>
+      </div>
+      <button id="welcomeClose" class="ghost" data-i18n="welcomeClose"></button>
+    </section>
 
     <section class="card">
       <div class="card-head">
@@ -30,11 +37,11 @@
       <div class="table">
         <div class="row head">
           <span></span>
-          <span data-i18n="colName"></span>
-          <span data-i18n="colHosts"></span>
-          <span data-i18n="colHome"></span>
-          <span data-i18n="colColor"></span>
-          <span></span>
+          <span class="h-text" data-i18n="colName"></span>
+          <span class="h-text" data-i18n="colHosts"></span>
+          <span class="h-text" data-i18n="colHome"></span>
+          <span class="h-text" data-i18n="colColor"></span>
+          <span class="h-single" data-i18n="colSingle" data-i18n-title="singleHint"></span>
           <span></span>
         </div>
         <div id="rows"></div>
@@ -47,7 +54,19 @@
         <button id="export" class="link" data-i18n="exportBtn"></button>
         <input type="file" id="file" accept=".json,application/json" hidden>
       </div>
-      <p class="hint" data-i18n="appsHint"></p>
+      <div id="importAsk" class="ask" role="group" hidden>
+        <p id="importText"></p>
+        <div class="ask-actions">
+          <button id="importAdd" class="primary"></button>
+          <button id="importReplace" class="ghost" data-i18n="importReplace"></button>
+          <button id="importCancel" class="link" data-i18n="importCancel"></button>
+        </div>
+      </div>
+      <ul class="hints">
+        <li data-i18n="hintHosts"></li>
+        <li data-i18n="hintHome"></li>
+        <li data-i18n="hintSingle"></li>
+      </ul>
     </section>
 
     <section class="card">
@@ -67,8 +86,21 @@
       <dl id="keys" class="keys"></dl>
     </section>
 
-    <p class="hint privacy" data-i18n="privacyNote"></p>
+    <footer class="foot">
+      <p class="foot-links">
+        <span id="version"></span>
+        <a id="footSite" target="_blank" rel="noopener" data-i18n="footSite"></a>
+        <a href="https://github.com/Fadezed/tab-roost/issues" target="_blank" rel="noopener" data-i18n="footFeedback"></a>
+        <a href="https://chromewebstore.google.com/detail/tab-roost/ljgfhimpinmccmoopjemplliebfghkgg/reviews" target="_blank" rel="noopener" data-i18n="footRate"></a>
+      </p>
+      <p data-i18n="privacyNote"></p>
+    </footer>
   </main>
+
+  <div id="snack" class="snack" role="status" hidden>
+    <span id="msg"></span>
+    <button id="snackUndo" class="snack-undo" data-i18n="undo" hidden></button>
+  </div>
   <script type="module" src="options.js"></script>
 </body>
 </html>

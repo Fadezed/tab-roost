@@ -9,6 +9,17 @@ export const DEFAULT_SETTINGS = {
   showBadge: true, // show the number of duplicate tabs on the toolbar icon
 };
 
+// Keys in chrome.storage.session / local that more than one part reads.
+export const UNGROUPED_KEY = 'ungrouped'; // session: tabs the user took out of their app's group
+export const LAST_CLOSED_KEY = 'lastClosed'; // session: what the last tidy-up closed, for Undo
+export const PAUSED_KEY = 'pausedUntil'; // local: automatic switching is off until this time
+
+// True while the user has paused automatic switching (from the toolbar menu).
+export async function isPaused() {
+  const { [PAUSED_KEY]: until } = await chrome.storage.local.get(PAUSED_KEY);
+  return typeof until === 'number' && until > Date.now();
+}
+
 export const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red', 'grey'];
 
 export const COLOR_HEX = {
@@ -40,17 +51,13 @@ export function hostOf(url) {
   }
 }
 
-// Hash routes (#/orders/1, #!/x) are different pages in single-page apps; other fragments are anchors.
-function isRouteHash(hash) {
-  return /^#!?\//.test(hash || '');
-}
-
-// Drop an anchor #fragment and a trailing slash, so the same page compares equal.
+// Drop a trailing slash, so the same page compares equal. The #fragment is kept: many web apps
+// (mail, dashboards, admin tools) keep the page in it, and two views of one app are not duplicates.
 export function normalize(url) {
   if (!isWeb(url)) return null;
   try {
     const u = new URL(url);
-    if (!isRouteHash(u.hash)) u.hash = '';
+    if (u.hash.length <= 1) u.hash = ''; // a bare # at the end is no fragment
     if (u.pathname.length > 1 && u.pathname.endsWith('/')) u.pathname = u.pathname.slice(0, -1);
     return u.href;
   } catch {
@@ -71,13 +78,15 @@ export function hostMatches(host, pattern) {
 export function appOf(url, apps) {
   const host = isWeb(url) ? hostOf(url) : null;
   if (!host) return null;
-  return apps.find((a) => (a.hosts || []).some((p) => hostMatches(host, p))) || null;
+  // A host listed by name wins over a wildcard that also covers it, whatever the order of the list.
+  const named = apps.find((a) => (a.hosts || []).some((p) => String(p).trim().toLowerCase() === host));
+  return named || apps.find((a) => (a.hosts || []).some((p) => hostMatches(host, p))) || null;
 }
 
 export function isHome(url, app) {
   try {
     const u = new URL(url);
-    if (u.pathname === '/' && !u.search && !isRouteHash(u.hash)) return true;
+    if (u.pathname === '/' && !u.search && !u.hash) return true;
     return !!app.home && normalize(url) === normalize(app.home);
   } catch {
     return false;
@@ -135,8 +144,30 @@ export async function groupTab(tab, app, apps) {
     return true;
   }
   const groupId = await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId: tab.windowId } });
-  await chrome.tabGroups.update(groupId, { title: app.name, color: COLORS.includes(app.color) ? app.color : 'grey' });
+  await chrome.tabGroups.update(groupId, { title: app.name, color: colorOf(app) });
   return true;
+}
+
+function colorOf(app) {
+  return COLORS.includes(app.color) ? app.color : 'grey';
+}
+
+// Groups named after an app take the colour the app has in the list (after the colour was changed there).
+export async function syncGroupColors(apps) {
+  for (const g of await chrome.tabGroups.query({})) {
+    const app = apps.find((a) => a.name === g.title);
+    if (app && g.color !== colorOf(app)) await chrome.tabGroups.update(g.id, { color: colorOf(app) }).catch(() => {});
+  }
+}
+
+// Apps were renamed in the list ([old name, new name] pairs): their groups take the new names, so their tabs
+// stay together. Every group is read once and renamed by the name it had, so A -> B together with B -> C
+// does not turn both into C.
+export async function renameGroups(pairs) {
+  const to = new Map(pairs.map(([from, name]) => [String(from), String(name)]));
+  for (const g of await chrome.tabGroups.query({})) {
+    if (to.has(g.title)) await chrome.tabGroups.update(g.id, { title: to.get(g.title) }).catch(() => {});
+  }
 }
 
 // Tabs that may be closed are never pinned or playing sound, and never the last tab of their window
@@ -153,29 +184,30 @@ function closable(all, candidates) {
   return out;
 }
 
-// The tabs "Tidy up" would close: every copy of a page that is open more than once, except the one kept,
-// and the extra tabs of an app that is set to one tab.
-export function duplicatesToClose(tabs, apps = []) {
+// Tabs showing the same page, as lists of two or more: the one that stays first, then its copies.
+// Windows of the two modes (normal, incognito) are kept apart.
+export function duplicateSets(tabs) {
   const byKey = new Map();
-  const add = (k, t) => {
-    if (!byKey.has(k)) byKey.set(k, []);
-    byKey.get(k).push(t);
-  };
   for (const t of tabs) {
     const key = normalize(t.url);
     if (!key) continue;
-    const mode = t.incognito ? 'i' : 'n';
-    const app = appOf(t.url, apps);
-    if (app?.single) add(`${mode}|app|${app.name}`, t);
-    else add(`${mode}|${key}`, t);
+    const k = `${t.incognito ? 'i' : 'n'}|${key}`;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(t);
   }
-  const candidates = [];
+  const sets = [];
   for (const same of byKey.values()) {
     if (same.length < 2) continue;
     const keep = pickKeeper(same);
-    candidates.push(...same.filter((t) => t.id !== keep.id));
+    sets.push([keep, ...same.filter((t) => t.id !== keep.id)]);
   }
-  return closable(tabs, candidates);
+  return sets;
+}
+
+// The tabs "Tidy up" would close: every copy of a page that is open more than once, except the one kept.
+// Different pages of one site are never duplicates, also when the site is set to one tab.
+export function duplicatesToClose(tabs) {
+  return closable(tabs, duplicateSets(tabs).flatMap((set) => set.slice(1)));
 }
 
 // The tabs "Keep one" would close for an app.
@@ -186,13 +218,20 @@ export function keepOneTargets(tabs, apps, appName) {
   return closable(tabs, mine.filter((t) => t.id !== keep.id));
 }
 
+// Close tabs whose page is open twice, and nothing else.
+export async function closeDuplicates() {
+  const toClose = duplicatesToClose(await normalTabs());
+  if (toClose.length) await chrome.tabs.remove(toClose.map((t) => t.id));
+  return { closed: toClose.length, grouped: 0, urls: toClose.map((t) => t.url) };
+}
+
 // Close tabs whose page is open twice, then group your apps' tabs.
 export async function tidyAll() {
   const { apps, settings } = await loadConfig();
-  const toClose = duplicatesToClose(await normalTabs(), apps);
-  if (toClose.length) await chrome.tabs.remove(toClose.map((t) => t.id));
+  const { closed, urls } = await closeDuplicates();
   let grouped = 0;
   if (settings.groupApps) {
+    await chrome.storage.session.remove(UNGROUPED_KEY); // asked for: tabs taken out of their group go back in
     for (const t of await normalTabs()) {
       const app = appOf(t.url, apps);
       if (!app) continue;
@@ -203,7 +242,7 @@ export async function tidyAll() {
       }
     }
   }
-  return { closed: toClose.length, grouped, urls: toClose.map((t) => t.url) };
+  return { closed, grouped, urls };
 }
 
 // Keep only one tab of an app open.

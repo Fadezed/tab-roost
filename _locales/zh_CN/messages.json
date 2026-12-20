@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "标签归巢 Tab Roost"
+    "message": "标签归巢 Tab Roost – 重复标签自动切回"
   },
   "extDesc": {
-    "message": "再打开已经开着的页面，直接切回原来的标签，不再多开一个；每天用的网站各归一组。"
+    "message": "不再重复开标签：再打开已经开着的页面，直接切回原来的标签；每天用的网站各归一个标签分组。"
   },
   "cmdTidy": {
     "message": "整理全部标签"
@@ -30,13 +30,13 @@
     "message": "把每天都开的网站加进来"
   },
   "emptyBody": {
-    "message": "打开其中一个，再点这个菜单上方的“添加”。之后再打开它的首页，会切回已开的标签；它的标签也会归进同一组。"
+    "message": "加进来之后，再打开它会切回已开的标签，它的标签也会归进同一组。先打开常用的网站，这里就会列出来。"
   },
   "closedMsg": {
     "message": "关掉 {0} 个重复标签，归组 {1} 个。"
   },
   "noDupesMsg": {
-    "message": "没有重复标签，归组 {0} 个。"
+    "message": "没有可关的重复标签，归组 {0} 个。"
   },
   "keptMsg": {
     "message": "{0}：关掉了 {1} 个标签。"
@@ -51,22 +51,19 @@
     "message": "规则"
   },
   "ruleDedupe": {
-    "message": "任何网站：新开的标签和已开的页面相同，切到已开的那个"
+    "message": "任何网站：再打开已开着的页面，切回原来的标签"
   },
   "ruleHome": {
-    "message": "常用网站：新开的是首页，切到这个网站已开的标签"
+    "message": "常用网站：打开它的首页，切回它已开的标签"
   },
   "ruleGroup": {
-    "message": "常用网站：标签自动归进以网站命名的分组"
+    "message": "常用网站：标签按网站自动分组"
   },
   "rulesHint": {
-    "message": "只在新标签第一次打开页面时判断；已开的标签里怎么跳都不管（比如扫码登录来回跳）。固定的标签、弹出的小窗口和窗口里最后一个标签不会被关掉。"
+    "message": "只在新标签第一次打开页面时判断；已开的标签里怎么跳都不管（比如扫码登录来回跳）。你自己复制的、重新打开的标签会留着；在后台打开的标签不会把你拉走；被切回之后 10 秒内再开一次同一个页面，这次会留着。固定的标签、正在放声音的标签、弹出的小窗口和窗口里最后一个标签不会被关掉。"
   },
   "appsHeading": {
     "message": "常用网站"
-  },
-  "appsHint": {
-    "message": "多个域名用逗号隔开，*.example.com 包括它的子域名。首页是在工具栏菜单里点网站名时打开的地址。勾上“只开一个”，这个网站的链接都会在同一个标签里打开，按后退能回到之前的页面。"
   },
   "colName": {
     "message": "名称"
@@ -123,7 +120,7 @@
     "message": "{0} 的首页要以 http:// 或 https:// 开头"
   },
   "privacyNote": {
-    "message": "所有设置都存在 Chrome 里，不会发到任何地方。"
+    "message": "设置由 Chrome 保存，开了 Chrome 同步会在你自己的设备之间同步。标签归巢不收集任何数据。"
   },
   "color_blue": {
     "message": "蓝"
@@ -153,10 +150,7 @@
     "message": "灰"
   },
   "searchPlaceholder": {
-    "message": "搜索常用网站和已开的标签"
-  },
-  "currentSite": {
-    "message": "当前网站还不在常用网站里"
+    "message": "搜索网站和标签"
   },
   "addThisSite": {
     "message": "添加"
@@ -177,7 +171,7 @@
     "message": "关掉了 {0} 个标签。"
   },
   "ruleBadge": {
-    "message": "在工具栏图标上显示重复标签的数量"
+    "message": "工具栏图标：显示重复标签的数量"
   },
   "suggestHeading": {
     "message": "正开着的网站"
@@ -201,7 +195,7 @@
     "message": "修改快捷键"
   },
   "autosaveHint": {
-    "message": "每个网站填好名字和域名后自动保存。"
+    "message": "改完自动保存。"
   },
   "emptyApps": {
     "message": "还没有常用网站。从上面点一个加进来，或者打开网站后点工具栏按钮添加。"
@@ -225,18 +219,129 @@
     "message": "只开一个"
   },
   "singleHint": {
-    "message": "这个网站的所有页面都在同一个标签里打开：从别处点开它的链接，会在已开的那个标签里打开，按后退能回到之前的页面。“整理全部”也会关掉它多出来的标签。"
+    "message": "这个网站的页面如果在你面前新开一个标签，会改到它已开的那个标签里打开，按后退能回到之前的页面。在后台打开的链接留在自己的标签里。已经多开的标签不会自动关，在工具栏菜单里点“只留一个”再关。"
   },
   "ruleDedupeEg": {
-    "message": "例子：一个 PR 已经开着，你在聊天里又点了同一个链接，会切回那个标签，不会再开一个。"
+    "message": "例子：一个 PR 已经开着，你在聊天里又点了同一个链接，会切回那个标签，不会再开一个；它在别的窗口也一样。关掉后，只对常用网站这样做。"
   },
   "ruleHomeEg": {
     "message": "例子：Notion 正开着某一页，你从书签打开 notion.so 首页，会回到那个 Notion 标签，不会新开一个首页。"
   },
   "ruleGroupEg": {
-    "message": "例子：所有 GitHub 的标签都归进一个叫 GitHub 的分组，颜色用上面列表里设的。你自己建的分组不会动。"
+    "message": "例子：一个窗口里所有 GitHub 的标签都归进一个叫 GitHub 的分组，颜色用上面列表里设的。你自己建的、名字不是常用网站的分组不会动；你拖出分组的标签也不会再拉回去，到“整理全部”时才归组。"
   },
   "ruleBadgeEg": {
-    "message": "例子：图标上显示 2，就是“整理全部”（⌥⇧T）会关掉 2 个标签。"
+    "message": "例子：图标上显示 2，就是“整理全部”（⌥⇧T）会关掉 2 个标签。被切回原标签时，图标上会闪一下 ↩。"
+  },
+  "optHeading": {
+    "message": "标签归巢 Tab Roost"
+  },
+  "clearSearch": {
+    "message": "清空"
+  },
+  "addThisSiteHint": {
+    "message": "把这个网站加为常用网站"
+  },
+  "addManually": {
+    "message": "手动添加…"
+  },
+  "dupesHint": {
+    "message": "看看哪些标签是重复的"
+  },
+  "dupesTitle": {
+    "message": "重复标签"
+  },
+  "tagKeep": {
+    "message": "保留"
+  },
+  "tagDupe": {
+    "message": "重复"
+  },
+  "tagHeld": {
+    "message": "不会关"
+  },
+  "closeDupes": {
+    "message": "关掉 {0} 个重复"
+  },
+  "back": {
+    "message": "返回"
+  },
+  "singleBadge": {
+    "message": "只开一个：这个网站的页面都在同一个标签里打开"
+  },
+  "moreResults": {
+    "message": "还有 {0} 个，继续输入缩小范围。"
+  },
+  "restoredSome": {
+    "message": "恢复了 {0} 个，另外 {1} 个没找回。"
+  },
+  "justClosed": {
+    "message": "刚关掉了 {0} 个标签。"
+  },
+  "pauseHint": {
+    "message": "暂停 {0} 分钟：这段时间不替你切换或关闭标签"
+  },
+  "pausedMsg": {
+    "message": "已暂停自动切回，还剩 {0} 分钟。"
+  },
+  "resume": {
+    "message": "恢复"
+  },
+  "hintHosts": {
+    "message": "域名：多个用逗号隔开，*.example.com 包括它的子域名。"
+  },
+  "hintHome": {
+    "message": "首页：这个网站还没有开着的标签时，在工具栏菜单里点它打开的地址；再打开这个地址，会回到它已开的标签。"
+  },
+  "hintSingle": {
+    "message": "只开一个：这个网站的页面新开标签时，改到它已开的那个标签里打开，按后退能回到之前的页面；在后台打开的链接留在自己的标签里。"
+  },
+  "draftMsg": {
+    "message": "有 {0} 个网站还没保存：要填名称和域名。"
+  },
+  "removedMsg": {
+    "message": "已删除 {0}。"
+  },
+  "importAsk": {
+    "message": "这个文件里有 {0} 个网站：{1} 个是新的，{2} 个你已经有了。"
+  },
+  "importAdd": {
+    "message": "只加新的 {0} 个"
+  },
+  "importReplace": {
+    "message": "替换我的清单"
+  },
+  "importCancel": {
+    "message": "取消"
+  },
+  "importedAdded": {
+    "message": "已添加 {0} 个网站。"
+  },
+  "importNothing": {
+    "message": "文件里的网站你都已经有了。"
+  },
+  "welcomeTitle": {
+    "message": "标签归巢已经在工作了"
+  },
+  "welcomeBody": {
+    "message": "从现在起，再打开已经开着的页面，会直接切回原来的标签。在下面把每天用的网站加进来，它们各归一个标签分组。把小鸟固定到工具栏，点它就能打开菜单。"
+  },
+  "welcomeClose": {
+    "message": "知道了"
+  },
+  "footSite": {
+    "message": "官网"
+  },
+  "footFeedback": {
+    "message": "反馈问题"
+  },
+  "footRate": {
+    "message": "去评分"
+  },
+  "importedReplaced": {
+    "message": "已替换成文件里的 {0} 个网站。"
+  },
+  "undoneMsg": {
+    "message": "已恢复。"
   }
 }
