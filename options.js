@@ -11,7 +11,21 @@ document.title = t('optTitle');
 
 const gripSvg = '<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="5" cy="3" r="1.2"/><circle cx="9" cy="3" r="1.2"/><circle cx="5" cy="7" r="1.2"/><circle cx="9" cy="7" r="1.2"/><circle cx="5" cy="11" r="1.2"/><circle cx="9" cy="11" r="1.2"/></svg>';
 
-// The list as it is in Chrome, as JSON, and the same list as objects.
+// One app with its fields in a fixed order and form. Chrome's storage hands objects back with their keys
+// sorted, so a list is only ever compared in this form: otherwise the page would not know its own save.
+function plain(app) {
+  const out = {
+    name: String(app.name ?? '').trim(),
+    color: app.color,
+    hosts: (app.hosts || []).map((h) => String(h).trim().toLowerCase()).filter(Boolean),
+  };
+  if (app.home) out.home = app.home;
+  if (app.single === true) out.single = true;
+  return out;
+}
+const canon = (apps) => JSON.stringify((apps || []).map(plain));
+
+// The list as it is in Chrome, as JSON in that form, and the same list as objects.
 let lastSaved = '[]';
 const savedApps = () => JSON.parse(lastSaved);
 
@@ -247,10 +261,11 @@ function readRow(row) {
 
 // True if a row still shows the app as it was saved (whatever the order of the keys in the saved copy).
 function unchanged(row) {
-  const a = readRow(row);
-  const b = row._saved;
-  return !!b && a.name === b.name && a.color === b.color && a.hosts.join() === (b.hosts || []).map((h) => String(h).trim().toLowerCase()).join()
-    && (a.home || '') === (b.home || '') && !!a.single === (b.single === true);
+  if (!row._saved) return false;
+  const now = readRow(row);
+  const was = plain(row._saved);
+  if (!COLORS.includes(was.color)) was.color = now.color; // saved without a colour: the one the row picked is no edit
+  return canon([now]) === canon([was]);
 }
 
 // Show an app that changed somewhere else in the row it already has (the row stays where it is,
@@ -337,7 +352,7 @@ async function saveNow() {
     return false;
   }
   if ($('snack').classList.contains('err')) say('');
-  const json = JSON.stringify(list);
+  const json = canon(list);
   if (json === lastSaved) {
     draftNote();
     return true;
@@ -384,26 +399,37 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   }
   if (!changes.apps) return;
   const incoming = changes.apps.newValue || [];
-  const json = JSON.stringify(incoming);
+  const json = canon(incoming);
   if (json === lastSaved) return;
   lastSaved = json;
   // Rows changed here since they were saved, and rows not saved yet, stay as they are. Every other row
   // takes what the new list says, in the new list's order; a row whose app is gone from the list goes too.
   const rows = [...$('rows').children];
   const edited = new Set(rows.filter((r) => !unchanged(r)));
-  const byName = new Map(rows.filter((r) => r._saved).map((r) => [r._saved.name, r]));
-  const next = [];
-  for (const app of incoming) {
-    const row = byName.get(app.name);
-    if (!row) {
-      next.push(addRow(app, { saved: true }));
-    } else {
-      byName.delete(app.name);
-      if (edited.has(row)) row._saved = app; // what Chrome has for it now; what is typed here is saved over it next
-      else showApp(row, app);
-      next.push(row);
-    }
-  }
+  // Each app in the new list gets the row that was saved under its name. An app without one may be a row
+  // here that says exactly the same and is not tied to the list yet: a row just added or renamed whose
+  // save is on its way back, or the same app made in two places. Only then is the row taken as that app;
+  // a row that merely has the same name stays a separate row.
+  const bySaved = new Map(rows.filter((r) => r._saved).map((r) => [r._saved.name, r]));
+  const slots = incoming.map((app) => bySaved.get(app.name) || null);
+  const used = new Set(slots.filter(Boolean));
+  incoming.forEach((app, i) => {
+    if (slots[i]) return;
+    const key = canon([app]);
+    const row = rows.find((r) => !used.has(r) && canon([readRow(r)]) === key);
+    if (!row) return;
+    used.add(row);
+    slots[i] = row;
+    row._saved = app;
+    edited.delete(row);
+  });
+  const next = incoming.map((app, i) => {
+    const row = slots[i];
+    if (!row) return addRow(app, { saved: true });
+    if (edited.has(row)) row._saved = app; // what Chrome has for it now; what is typed here is saved over it next
+    else showApp(row, app);
+    return row;
+  });
   const rest = rows.filter((r) => !next.includes(r) && edited.has(r));
   for (const r of rows) if (!next.includes(r) && !rest.includes(r)) r.remove();
   const want = [...next, ...rest];
@@ -486,7 +512,7 @@ async function replaceList(list) {
   const apps = list.map((a) => ({ ...a, name: a.name.trim() }));
   const rows = [...$('rows').children];
   const before = lastSaved;
-  lastSaved = JSON.stringify(apps);
+  lastSaved = canon(apps);
   try {
     await saveApps(apps);
   } catch (e) {
@@ -588,7 +614,7 @@ $('footSite').href = chrome.i18n.getUILanguage().startsWith('zh') ? 'https://www
 
 // ----- start -----
 loadConfig().then(({ apps, settings }) => {
-  lastSaved = JSON.stringify(apps);
+  lastSaved = canon(apps);
   fill(apps);
   for (const f of FLAGS) $(f).checked = !!settings[f];
   renderSuggestions();
