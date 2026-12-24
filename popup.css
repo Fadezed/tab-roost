@@ -58,6 +58,13 @@ header { display: flex; align-items: center; justify-content: space-between; hei
 .note { display: flex; align-items: center; gap: 8px; margin: 0 10px 6px; padding: 6px 6px 6px 10px; border-radius: 6px; background: var(--field); font-size: 12px; }
 .note-text { flex: 1; min-width: 0; color: var(--fg); }
 .note .textbtn { color: var(--accent); }
+.note-what, .note-where { display: block; }
+.note-where { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What happened and the button share the first line; the address has the whole width under them. */
+#switched { flex-wrap: wrap; row-gap: 0; }
+#switched .note-text { display: contents; }
+#switched .note-what { flex: 1; min-width: 0; }
+#switched .note-where { order: 1; flex: 0 0 100%; padding-right: 4px; }
 
 .viewhead { display: flex; align-items: center; gap: 4px; padding: 0 8px 2px 6px; }
 .viewhead-title { font-weight: 600; }
@@ -90,9 +97,8 @@ header { display: flex; align-items: center; justify-content: space-between; hei
 .item .count { flex: none; width: 22px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 /* "Keep one" lies over the end of the row's text, so nothing in the row moves when it appears. */
 .act { display: none; position: absolute; right: 60px; top: 50%; transform: translateY(-50%); border: 0; background: var(--hover); box-shadow: -8px 0 6px var(--hover); color: var(--muted); border-radius: 4px; padding: 2px 6px; font-size: 12px; white-space: nowrap; }
-.item:hover .act, .item.sel .act, .act:focus-visible, .act.confirm { display: inline-block; }
+.item:hover .act, .item.sel .act, .act:focus-visible { display: inline-block; }
 .act:hover { color: var(--fg); }
-.act.confirm { color: var(--danger); font-weight: 500; }
 .chev { width: 24px; height: 24px; padding: 4px; border: 0; background: none; color: var(--faint); border-radius: 4px; flex: none; }
 .chev:hover { color: var(--fg); background: var(--line); }
 .chev svg { display: block; width: 16px; height: 16px; transition: transform .12s; }
@@ -108,6 +114,20 @@ header { display: flex; align-items: center; justify-content: space-between; hei
 .active-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); flex: none; }
 .tag { flex: none; font-size: 11px; color: var(--muted); }
 .tag.dupe { color: var(--accent); font-weight: 500; }
+.tag.gone { color: var(--danger); font-weight: 500; }
+/* In the list of duplicates only some rows have a × at the end: the word before it lines up either way. */
+.list > .item.two > .tag:last-child { margin-right: 34px; }
+/* "Keep one" asks under the list of the app's tabs: what closes is marked on each row above. */
+/* It stays at the bottom of the list while the rows scroll, so the yes and the no are always in reach. */
+.confirm-bar { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 5px 6px 6px 29px; background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+.confirm-bar .go { color: var(--danger); font-weight: 600; }
+.confirm-bar .textbtn:hover { background: var(--hover); }
+/* While that question is open only this app is listed, what stays stands out from what closes, and the bar at the
+   bottom is out of reach (inert), so "Tidy up" down there is not taken for the yes. */
+body.confirming .sublist .title { color: var(--muted); }
+body.confirming .sublist .stays .title { color: var(--fg); }
+body.confirming .sublist .stays .tag { color: var(--fg); font-weight: 500; }
+body.confirming footer > :not(.sr) { opacity: .42; }
 .gap { height: 1px; margin: 5px 10px; background: var(--line); }
 
 .current { margin: 0 4px 2px; color: var(--muted); }

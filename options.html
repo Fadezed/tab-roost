@@ -15,12 +15,47 @@
       </div>
     </header>
 
+    <!-- Shown right after install (options.html?welcome=1): see it work, clear what is open, pin the icon, add sites. -->
     <section id="welcome" class="card welcome" hidden>
-      <div>
-        <h2 data-i18n="welcomeTitle"></h2>
-        <p data-i18n="welcomeBody"></p>
+      <div class="welcome-head">
+        <div>
+          <h2 data-i18n="welcomeTitle"></h2>
+          <p id="welcomeNow" class="welcome-now"></p>
+        </div>
+        <button id="welcomeClose" class="ghost" data-i18n="welcomeClose"></button>
       </div>
-      <button id="welcomeClose" class="ghost" data-i18n="welcomeClose"></button>
+      <ol class="steps">
+        <li id="stepTry" class="step">
+          <div class="step-text">
+            <strong data-i18n="tryTitle"></strong>
+            <span id="tryText" data-i18n="tryBody"></span>
+          </div>
+          <button id="tryBtn" class="primary" data-i18n="tryBtn"></button>
+        </li>
+        <li id="stepDupes" class="step" hidden>
+          <div class="step-text">
+            <strong data-i18n="dupesStepTitle"></strong>
+            <span id="dupesText"></span>
+            <details id="dupesWhich" class="which">
+              <summary data-i18n="dupesShow"></summary>
+              <ul id="dupesList"></ul>
+            </details>
+          </div>
+          <button id="dupesBtn" class="ghost"></button>
+        </li>
+        <li id="stepPin" class="step" hidden>
+          <div class="step-text">
+            <strong data-i18n="pinTitle"></strong>
+            <span id="pinText" data-i18n="pinBody"></span>
+          </div>
+        </li>
+        <li id="stepAdd" class="step">
+          <div class="step-text">
+            <strong data-i18n="addTitle"></strong>
+            <span data-i18n="addBody"></span>
+          </div>
+        </li>
+      </ol>
     </section>
 
     <section class="card">
@@ -41,7 +76,7 @@
           <span class="h-text" data-i18n="colHosts"></span>
           <span class="h-text" data-i18n="colHome"></span>
           <span class="h-text" data-i18n="colColor"></span>
-          <span class="h-single" data-i18n="colSingle" data-i18n-title="singleHint"></span>
+          <span class="h-text h-mode" data-i18n="colMode" data-i18n-title="modeHint"></span>
           <span></span>
         </div>
         <div id="rows"></div>
@@ -65,17 +100,36 @@
       <ul class="hints">
         <li data-i18n="hintHosts"></li>
         <li data-i18n="hintHome"></li>
-        <li data-i18n="hintSingle"></li>
+        <li><span data-i18n="hintMode"></span>
+          <ul class="modes">
+            <li><strong data-i18n="mode_url"></strong> <span data-i18n="hint_url"></span></li>
+            <li><strong data-i18n="mode_path"></strong> <span data-i18n="hint_path"></span></li>
+            <li><strong data-i18n="mode_site"></strong> <span data-i18n="hint_site"></span></li>
+            <li><strong data-i18n="mode_off"></strong> <span data-i18n="hint_off"></span></li>
+          </ul>
+        </li>
       </ul>
     </section>
 
     <section class="card">
       <h2 data-i18n="rulesHeading"></h2>
       <label class="switch"><input type="checkbox" id="dedupeAll"><span class="track"></span><span class="rule"><span data-i18n="ruleDedupe"></span><small data-i18n="ruleDedupeEg"></small></span></label>
+      <label class="switch"><input type="checkbox" id="thisWindow"><span class="track"></span><span class="rule"><span data-i18n="ruleWindow"></span><small data-i18n="ruleWindowEg"></small></span></label>
       <label class="switch"><input type="checkbox" id="homeReuse"><span class="track"></span><span class="rule"><span data-i18n="ruleHome"></span><small data-i18n="ruleHomeEg"></small></span></label>
       <label class="switch"><input type="checkbox" id="groupApps"><span class="track"></span><span class="rule"><span data-i18n="ruleGroup"></span><small data-i18n="ruleGroupEg"></small></span></label>
-      <label class="switch"><input type="checkbox" id="showBadge"><span class="track"></span><span class="rule"><span data-i18n="ruleBadge"></span><small data-i18n="ruleBadgeEg"></small></span></label>
-      <p class="hint" data-i18n="rulesHint"></p>
+      <label class="switch"><input type="checkbox" id="collapseOthers"><span class="track"></span><span class="rule"><span data-i18n="ruleCollapse"></span><small data-i18n="ruleCollapseEg"></small></span></label>
+      <label class="switch"><input type="checkbox" id="showBadge"><span class="track"></span><span class="rule"><span data-i18n="ruleBadge"></span><small data-i18n="ruleBadgeEg"></small><small id="pinNote" class="pin-note" data-i18n="pinNote" hidden></small></span></label>
+      <details class="more">
+        <summary data-i18n="rulesMore"></summary>
+        <ul>
+          <li data-i18n="rulesMore1"></li>
+          <li data-i18n="rulesMore2"></li>
+          <li data-i18n="rulesMore3"></li>
+          <li data-i18n="rulesMore4"></li>
+          <li data-i18n="rulesMore5"></li>
+          <li data-i18n="rulesMore6"></li>
+        </ul>
+      </details>
     </section>
 
     <section class="card">
@@ -89,6 +143,7 @@
     <footer class="foot">
       <p class="foot-links">
         <span id="version"></span>
+        <a id="footIntro" href="options.html?welcome=1" data-i18n="footIntro"></a>
         <a id="footSite" target="_blank" rel="noopener" data-i18n="footSite"></a>
         <a href="https://github.com/Fadezed/tab-roost/issues" target="_blank" rel="noopener" data-i18n="footFeedback"></a>
         <a href="https://chromewebstore.google.com/detail/tab-roost/ljgfhimpinmccmoopjemplliebfghkgg/reviews" target="_blank" rel="noopener" data-i18n="footRate"></a>

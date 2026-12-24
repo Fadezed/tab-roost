@@ -1,7 +1,7 @@
 import {
-  loadConfig, saveApps, normalTabs, appOf, hostOf, isWeb, nameForHost, nextColor,
-  openApp, groupTab, focusTab, duplicateSets, duplicatesToClose, keepOneTargets,
-  LAST_CLOSED_KEY, PAUSED_KEY,
+  loadConfig, saveApps, normalTabs, appOf, modeOf, hostOf, isWeb, nameForHost, nextColor,
+  openApp, focusTab, duplicateSets, duplicatesToClose, keepOneTargets, pickKeeper,
+  LAST_CLOSED_KEY, LAST_SWITCH_KEY, PAUSED_KEY, SWITCH_NOTE_MS, UNDO_MS,
 } from './common.js';
 import { t, applyI18n } from './i18n.js';
 
@@ -9,11 +9,11 @@ const $ = (id) => document.getElementById(id);
 applyI18n();
 
 // view: 'main' (apps, or search results while typing) or 'dupes' (which tabs a tidy-up would close).
-const state = { apps: [], settings: {}, tabs: [], q: '', sel: -1, expanded: new Set(), view: 'main', pausedUntil: 0, firstRun: false };
+// confirm: the app whose "Keep one" is waiting for a yes, with its tabs listed; switched: what the last switch did.
+const state = { apps: [], settings: {}, tabs: [], q: '', sel: -1, expanded: new Set(), view: 'main', pausedUntil: 0, firstRun: false, confirm: null, switched: null };
 
 const svgChevron = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>';
 const PAUSE_MIN = 10;
-const UNDO_MS = 60000; // how long after a tidy-up the menu still offers Undo for it
 const MAX_RESULTS = 40;
 
 // Icons come from Chrome's own favicon cache (or an inline data: icon), never from the site itself.
@@ -111,21 +111,22 @@ async function attempt(fn) {
 
 // ----- result of an action, with Undo -----
 let toastTimer;
-// urls: addresses of the tabs this action closed, for Undo; id: the note the background worker keeps about
-// that action, if it keeps one. The message takes the place of "Tidy up".
-function toast(text, urls = [], id = null) {
+// tabs: the tabs this action closed, as the background worker noted them, for Undo; id: the name it gave the
+// action (a second Undo for the same action does nothing). The message takes the place of "Tidy up".
+function toast(text, tabs = [], id = null) {
   const box = $('toast');
   box.hidden = false;
   $('tidy').hidden = true;
   box.querySelector('.toast-text').textContent = text;
   const undo = box.querySelector('.toast-undo');
-  undo.hidden = !urls.length;
+  undo.hidden = !tabs.length;
   undo.disabled = false;
   undo.onclick = () => attempt(async () => {
     undo.disabled = true;
-    const { restored = 0, wanted = urls.length } = await ask({ type: 'undo', urls, id });
-    if (restored < wanted) toast(t('restoredSome', restored, wanted - restored));
-    else hideToast();
+    const { restored = 0, wanted = tabs.length, again } = await ask({ type: 'undo', tabs, id });
+    if (again) return hideToast(); // already brought back
+    // Say how many came back, so it is clear whether everything did.
+    toast(restored < wanted ? t('restoredSome', restored, wanted - restored) : t('restoredMsg', restored));
     refresh();
   });
   clearTimeout(toastTimer);
@@ -139,8 +140,9 @@ function hideToast() {
 
 // ----- rows -----
 // sub: second line under the title (search results, duplicates); null for a single line (an app's own tabs).
-// tag: a word at the end of the row ("duplicate", "stays").
-function tabRow(tab, sub, { icon = true, tag } = {}) {
+// tag: a word at the end of the row ("duplicate", "stays", "will close"); kind: its look ('dupe', 'gone');
+// hint: what it means, shown on hover. closable: false for a row in a list that is waiting for a yes or no.
+function tabRow(tab, sub, { icon = true, tag, closable = true } = {}) {
   const li = el('li', sub === null ? 'item' : 'item two');
   li.title = tab.url;
   if (icon) li.append(img(faviconFor(tab.url, tab), hostOf(tab.url) || tab.title || ''));
@@ -148,20 +150,26 @@ function tabRow(tab, sub, { icon = true, tag } = {}) {
   text.append(el('span', 'title', tab.title || shortUrl(tab.url)));
   if (sub !== null) text.append(el('span', 'sub', sub ?? shortUrl(tab.url)));
   li.append(text);
-  if (tag) li.append(el('span', tag.dupe ? 'tag dupe' : 'tag', tag.text));
-  else if (tab.active) li.append(el('span', 'active-dot'));
-  const close = el('button', 'close', '×');
-  close.title = t('closeTab');
-  close.setAttribute('aria-label', t('closeTab'));
-  close.addEventListener('click', (e) => {
-    e.stopPropagation();
-    attempt(async () => {
-      await chrome.tabs.remove(tab.id);
-      toast(t('closedTabs', 1), [tab.url]);
-      refresh();
+  if (tag) {
+    const mark = el('span', tag.kind ? `tag ${tag.kind}` : 'tag', tag.text);
+    if (tag.hint) mark.title = tag.hint;
+    li.append(mark);
+  } else if (tab.active) li.append(el('span', 'active-dot'));
+  if (closable) {
+    const close = el('button', 'close', '×');
+    close.title = t('closeTab');
+    close.setAttribute('aria-label', t('closeTab'));
+    close.addEventListener('click', (e) => {
+      e.stopPropagation();
+      attempt(async () => {
+        // The tab this row stands for, while it still shows this page.
+        const { closed, tabs, id } = await ask({ type: 'closeTab', id: tab.id, url: tab.url });
+        if (closed) toast(t('closedTabs', closed), tabs, id);
+        refresh();
+      });
     });
-  });
-  li.append(close);
+    li.append(close);
+  }
   li.addEventListener('click', () => attempt(async () => {
     await focusTab(tab);
     window.close();
@@ -179,33 +187,31 @@ function appRow(app, { withTabs, dupeIds }) {
   // Name, then the title of the tab you would switch to, so the row says where a click goes.
   const text = el('div', 'text inline');
   text.append(el('span', 'title name', app.name));
-  if (app.single) text.append(oneTabMark());
+  if (modeOf(app) === 'site') text.append(oneTabMark());
   const recent = [...tabs].sort(byRecent)[0];
   text.append(el('span', recent ? 'peek' : 'peek idle', recent ? cleanTitle(recent.title, app.name) : t('notOpen')));
   li.append(text);
 
-  const extra = keepOneTargets(state.tabs, state.apps, app.name).length;
-  if (extra > 0) {
+  // "Keep one" first lists the app's tabs, each marked with what happens to it, and closes them on a yes.
+  const closing = keepOneTargets(state.tabs, state.apps, app.name);
+  const confirming = state.confirm === app.name;
+  if (closing.length > 0 && !confirming) {
     const one = el('button', 'act', t('keepOne'));
     one.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!one.classList.contains('confirm')) {
-        one.classList.add('confirm');
-        one.textContent = t('closeN', extra);
-        return;
-      }
-      attempt(async () => {
-        const { closed, urls, id } = await ask({ type: 'keepOne', app: app.name });
-        toast(t('keptMsg', app.name, closed), urls, id);
-        refresh();
-      });
+      state.confirm = app.name;
+      render();
+      // The app's row at the top of the list if it has to move, its tabs under it, the yes and no at the bottom.
+      const bar = document.querySelector('.confirm-bar');
+      bar?.closest('.group').scrollIntoView({ block: 'nearest' });
+      bar?.querySelector('.go').focus({ preventScroll: true });
     });
     li.append(one);
   }
   li.append(el('span', 'count', tabs.length ? String(tabs.length) : ''));
 
-  const open = withTabs && state.expanded.has(app.name) && tabs.length > 0;
-  if (withTabs && tabs.length) {
+  const open = (confirming || (withTabs && state.expanded.has(app.name))) && tabs.length > 0;
+  if ((withTabs || confirming) && tabs.length) {
     const chev = el('button', 'chev');
     chev.innerHTML = svgChevron;
     chev.title = t('toggleTabs');
@@ -213,7 +219,8 @@ function appRow(app, { withTabs, dupeIds }) {
     chev.setAttribute('aria-expanded', String(open));
     chev.addEventListener('click', (e) => {
       e.stopPropagation();
-      toggleApp(app.name);
+      if (confirming) cancelConfirm();
+      else toggleApp(app.name);
     });
     li.append(chev);
   } else {
@@ -227,10 +234,46 @@ function appRow(app, { withTabs, dupeIds }) {
   if (open) {
     wrap.classList.add('open');
     const sub = el('ul', 'sublist');
-    for (const tab of tabs) sub.append(tabRow(tab, null, { icon: false, tag: dupeIds.has(tab.id) ? { dupe: true, text: t('tagDupe') } : undefined }));
+    if (confirming) {
+      const keep = pickKeeper(tabs);
+      const only = closing.map((x) => ({ id: x.id, url: x.url }));
+      const ids = new Set(only.map((x) => x.id));
+      // What stays comes first, so it is in view however long the list of what closes is.
+      const rank = (x) => (x.id === keep.id ? 0 : ids.has(x.id) ? 2 : 1);
+      for (const tab of [...tabs].sort((a, b) => rank(a) - rank(b))) {
+        const tag = tab.id === keep.id ? { text: t('tagKeep') } : ids.has(tab.id) ? { kind: 'gone', text: t('tagClose') } : { text: t('tagHeld'), hint: t('heldHint') };
+        // The address under each title tells pages with the same title apart; a tab in another window says so.
+        const elsewhere = currentTab && tab.windowId !== currentTab.windowId ? `${t('otherWindow')} · ` : '';
+        // No × on these rows: here a tab is closed by the yes below, and by nothing else.
+        const row = tabRow(tab, elsewhere + shortUrl(tab.url), { icon: false, tag, closable: false });
+        row.classList.toggle('stays', !ids.has(tab.id));
+        sub.append(row);
+      }
+      const bar = el('li', 'confirm-bar');
+      const go = el('button', 'textbtn go', t('closeN', only.length));
+      go.addEventListener('click', () => attempt(async () => {
+        state.confirm = null;
+        // Only the tabs listed here are closed, and only those that still show the page listed for them.
+        const { closed, tabs: gone, id } = await ask({ type: 'keepOne', app: app.name, only });
+        toast(t('keptMsg', app.name, closed), gone, id);
+        refresh();
+      }));
+      const no = el('button', 'textbtn', t('cancel'));
+      no.addEventListener('click', cancelConfirm);
+      bar.append(go, no);
+      sub.append(bar);
+    } else {
+      for (const tab of tabs) sub.append(tabRow(tab, null, { icon: false, tag: dupeIds.has(tab.id) ? { kind: 'dupe', text: t('tagDupe') } : undefined }));
+    }
     wrap.append(sub);
   }
   return wrap;
+}
+
+function cancelConfirm() {
+  state.confirm = null;
+  render();
+  if (q.offsetParent) q.focus();
 }
 
 // want: true to open the app's tabs, false to close them, undefined to flip.
@@ -266,16 +309,13 @@ function addSite(host, tab) {
   return run;
 }
 async function addSiteNow(host, tab) {
-  const { apps, settings } = await loadConfig();
+  const { apps } = await loadConfig();
   if (appOf(tab.url, apps)) return refresh(); // added a moment ago
   let name = nameForHost(host);
   while (apps.some((a) => a.name === name)) name += ' 2';
-  const app = { name, color: nextColor(apps), hosts: [host], home: new URL(tab.url).origin + '/' };
-  apps.push(app);
+  apps.push({ name, color: nextColor(apps), hosts: [host], home: new URL(tab.url).origin + '/' });
+  // The background worker sees the new app in the list and groups its open tabs.
   await saveApps(apps);
-  if (settings.groupApps) {
-    for (const x of state.tabs) if (hostOf(x.url) === host) await groupTab(x, app, apps).catch(() => {});
-  }
   toast(t('addedMsg', name));
   refresh();
 }
@@ -295,12 +335,15 @@ function suggestions() {
 }
 
 // ----- render -----
+// The duplicates as the list last showed them: "Close duplicates" closes these and nothing that came later.
+let shownDupes = [];
 function render() {
-  const { apps, tabs } = state;
-  const sets = duplicateSets(tabs);
-  const closing = duplicatesToClose(tabs);
+  const { apps, tabs, settings } = state;
+  const sets = duplicateSets(tabs, apps, settings);
+  const closing = duplicatesToClose(tabs, apps, settings);
   const dupeIds = new Set(closing.map((x) => x.id));
   const dupes = closing.length;
+  shownDupes = closing.map((x) => ({ id: x.id, url: x.url }));
   if (state.view === 'dupes' && !sets.length) state.view = 'main';
   const query = state.view === 'main' ? state.q.trim().toLowerCase() : '';
 
@@ -323,11 +366,15 @@ function render() {
   }
 
   renderPause();
+  renderSwitched();
 
   $('dupeHead').hidden = state.view !== 'dupes';
   document.querySelector('.search').hidden = state.view === 'dupes';
   $('clear').hidden = !state.q;
 
+  // "Keep one" waits for a yes: only that app is listed. Not if its other tabs were closed meanwhile.
+  if (state.confirm && !keepOneTargets(tabs, apps, state.confirm).length) state.confirm = null;
+  const asking = apps.find((a) => a.name === state.confirm);
   const list = $('list');
   list.textContent = '';
   $('more').hidden = true;
@@ -340,10 +387,13 @@ function render() {
     for (const set of sets) {
       if (list.children.length) list.append(el('li', 'gap'));
       set.forEach((tab, i) => {
-        const tag = i === 0 ? { text: t('tagKeep') } : dupeIds.has(tab.id) ? { dupe: true, text: t('tagDupe') } : { text: t('tagHeld') };
-        list.append(tabRow(tab, shortUrl(tab.url), { tag }));
+        const tag = i === 0 ? { text: t('tagKeep') } : dupeIds.has(tab.id) ? { kind: 'dupe', text: t('tagDupe') } : { text: t('tagHeld'), hint: t('heldHint') };
+        // A × only where the row says the tab will close: the one that stays, and a tab that is left alone, have none.
+        list.append(tabRow(tab, shortUrl(tab.url), { tag, closable: i > 0 && dupeIds.has(tab.id) }));
       });
     }
+  } else if (asking) {
+    list.append(appRow(asking, { withTabs: true, dupeIds }));
   } else if (query) {
     const matchApps = apps.filter((a) => a.name.toLowerCase().includes(query) || a.hosts.some((h) => String(h).includes(query)));
     for (const a of matchApps) list.append(appRow(a, { withTabs: false, dupeIds }));
@@ -376,6 +426,9 @@ function render() {
   if (state.sel >= items.length) state.sel = items.length - 1;
   if (query && state.sel < 0 && items.length) state.sel = 0;
   paintSel();
+  // Meanwhile the bar at the bottom cannot be used, and looks it (see popup.css).
+  document.body.classList.toggle('confirming', !!asking);
+  document.querySelector('footer').inert = !!asking;
 }
 
 // The note about a pause and its button, on their own: the minutes count down without the list being redrawn.
@@ -387,8 +440,31 @@ function renderPause() {
   $('pause').title = mins > 0 ? t('resume') : t('pauseHint', PAUSE_MIN);
 }
 
+// You were just sent back to a tab (or a copy opened in the background was closed): the menu says so for half
+// a minute and offers the page in a tab of its own after all.
+function renderSwitched() {
+  const s = state.switched;
+  const show = !!s && Date.now() - s.at < SWITCH_NOTE_MS;
+  $('switched').hidden = !show;
+  if (!show) return;
+  const text = s.kind === 'closed' ? t('switchClosed') : s.kind === 'loaded' ? t('switchLoaded', appOf(s.url, state.apps)?.name || hostOf(s.url) || '') : t('switchedMsg');
+  $('switched').querySelector('.note-what').textContent = text;
+  // Which page: the address that was asked for, so it is clear what the button would open.
+  $('switched').querySelector('.note-where').textContent = shortUrl(s.url);
+  $('switched').title = s.url;
+  $('openAnyway').disabled = false;
+}
+// Another switch while the menu is open (a copy opened in the background was closed, say): the note follows,
+// so the button never stands for a page other than the one named next to it.
+chrome.storage.session.onChanged.addListener((changes) => {
+  if (!changes[LAST_SWITCH_KEY]) return;
+  state.switched = changes[LAST_SWITCH_KEY].newValue || null;
+  renderSwitched();
+});
+
 function setView(view) {
   state.view = view;
+  state.confirm = null;
   state.sel = -1;
   render();
   if (view === 'main') q.focus();
@@ -433,22 +509,24 @@ function renderCurrent() {
 
 let opened = false;
 async function refresh() {
-  const [{ apps, settings }, tabs, [active], { expanded, [PAUSED_KEY]: pausedUntil }, { [LAST_CLOSED_KEY]: last }] = await Promise.all([
+  const [{ apps, settings }, tabs, [active], { expanded, [PAUSED_KEY]: pausedUntil }, { [LAST_CLOSED_KEY]: last, [LAST_SWITCH_KEY]: switched }] = await Promise.all([
     loadConfig(),
     normalTabs(),
     chrome.tabs.query({ active: true, currentWindow: true }),
     chrome.storage.local.get(['expanded', PAUSED_KEY]),
-    chrome.storage.session.get(LAST_CLOSED_KEY),
+    chrome.storage.session.get([LAST_CLOSED_KEY, LAST_SWITCH_KEY]),
   ]);
-  Object.assign(state, { apps, settings, tabs, pausedUntil: pausedUntil || 0 });
+  Object.assign(state, { apps, settings, tabs, pausedUntil: pausedUntil || 0, switched: switched || null });
   state.expanded = new Set(expanded || []);
   currentTab = active;
   if (!opened) {
     opened = true;
     state.firstRun = apps.length === 0;
     // Tabs closed a moment ago (by the shortcut, or before this menu was closed) can still be brought back.
-    if (last?.urls?.length && Date.now() - last.at < UNDO_MS) toast(t('justClosed', last.urls.length), last.urls, last.id);
-    else if (last) chrome.storage.session.remove(LAST_CLOSED_KEY); // too old to offer: no need to keep the addresses
+    const stale = (note, ms) => !!note && Date.now() - note.at >= ms;
+    if (last?.tabs?.length && !stale(last, UNDO_MS)) toast(t('justClosed', last.tabs.length), last.tabs, last.id);
+    // Too old to offer: no need to keep the addresses. The background worker drops them, in turn with its other work.
+    if (stale(last, UNDO_MS) || stale(switched, SWITCH_NOTE_MS)) chrome.runtime.sendMessage({ type: 'forget' }).catch(() => {});
     // A pause that has run out: clear it, which also puts the count back on the toolbar icon.
     if (pausedUntil && pausedUntil <= Date.now()) chrome.storage.local.remove(PAUSED_KEY);
   }
@@ -466,6 +544,7 @@ function clearSearch() {
 }
 q.addEventListener('input', () => {
   state.q = q.value;
+  state.confirm = null;
   state.sel = state.q.trim() ? 0 : -1;
   render();
 });
@@ -491,9 +570,9 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     cur?.click();
   } else if (e.key === 'Escape') {
-    if (document.querySelector('.act.confirm')) {
+    if (state.confirm) {
       e.preventDefault();
-      render();
+      cancelConfirm();
     } else if (state.view === 'dupes') {
       e.preventDefault();
       setView('main');
@@ -511,17 +590,33 @@ $('tidy').addEventListener('click', () => attempt(async () => {
   try {
     if (state.view === 'dupes') {
       // From the list of duplicates: close what it shows, leave the groups as they are.
-      const { closed, urls, id } = await ask({ type: 'closeDupes' });
-      toast(t('closedTabs', closed), urls, id);
+      const { closed, tabs, id } = await ask({ type: 'closeDupes', only: shownDupes });
+      toast(t('closedTabs', closed), tabs, id);
     } else {
-      const { closed, grouped, urls, id } = await ask({ type: 'tidy' });
-      toast(closed ? t('closedMsg', closed, grouped) : t('noDupesMsg', grouped), urls, id);
+      const { closed, grouped, tabs, id } = await ask({ type: 'tidy' });
+      toast(grouped ? t(closed ? 'closedMsg' : 'noDupesMsg', ...(closed ? [closed, grouped] : [grouped])) : t(closed ? 'closedPlain' : 'noDupesPlain', closed), tabs, id);
     }
   } finally {
     $('tidy').disabled = false;
   }
   state.view = 'main';
+  state.confirm = null;
   refresh();
+}));
+
+// The page you were sent back for, in a tab of its own after all. The background worker opens it where
+// the closed tab was and leaves it alone.
+$('openAnyway').addEventListener('click', () => attempt(async () => {
+  const note = state.switched;
+  if (!note || Date.now() - note.at >= SWITCH_NOTE_MS) return renderSwitched(); // its half minute just ran out
+  $('openAnyway').disabled = true;
+  // id: the note this button stood next to. If another switch has replaced it, nothing is opened.
+  const { opened, failed } = await ask({ type: 'openAnyway', id: note.id });
+  if (opened) window.close();
+  else {
+    if (failed) toast(t('failedMsg')); // the tab could not be made: the note is still there, to try again
+    refresh();
+  }
 }));
 
 // Pause: for a while no tab is switched or closed for you (to open a second copy of a page, say).
@@ -545,7 +640,8 @@ $('manual').addEventListener('click', () => chrome.runtime.openOptionsPage());
 refresh().then(() => q.focus());
 // While the menu stays open: the minutes left of a pause count down, and the note goes when it is over.
 setInterval(() => {
+  renderSwitched(); // the note about the last switch goes when its half minute is over
   if (!state.pausedUntil) return;
   if (state.pausedUntil <= Date.now()) setPaused(false);
   else renderPause();
-}, 20000);
+}, 5000);

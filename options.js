@@ -1,11 +1,11 @@
 import {
-  loadConfig, saveApps, validateApps, normalTabs, appOf, hostOf, isWeb, nameForHost, nextColor,
-  COLORS, COLOR_HEX,
+  loadConfig, saveApps, validateApps, normalTabs, appOf, modeOf, pageKey, normalize, hostOf, isWeb, nameForHost, nextColor,
+  duplicateSets, duplicatesToClose, isPaused, inSplit, COLORS, COLOR_HEX, MODES, LAST_SWITCH_KEY,
 } from './common.js';
 import { t, applyI18n } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const FLAGS = ['dedupeAll', 'homeReuse', 'groupApps', 'showBadge'];
+const FLAGS = ['dedupeAll', 'thisWindow', 'homeReuse', 'groupApps', 'collapseOthers', 'showBadge'];
 applyI18n();
 document.title = t('optTitle');
 
@@ -20,7 +20,10 @@ function plain(app) {
     hosts: (app.hosts || []).map((h) => String(h).trim().toLowerCase()).filter(Boolean),
   };
   if (app.home) out.home = app.home;
-  if (app.single === true) out.single = true;
+  // How its pages are matched: 'site' is saved as `single` (as before 1.2), the default is not saved at all.
+  const mode = modeOf(app);
+  if (mode === 'site') out.single = true;
+  else if (mode !== 'url') out.match = mode;
   return out;
 }
 const canon = (apps) => JSON.stringify((apps || []).map(plain));
@@ -182,20 +185,19 @@ function addRow(app = {}, { focus = false, saved = false, before = null } = {}) 
     n.classList.toggle('bad', !!started && !n.value.trim());
     h.classList.toggle('bad', !!started && !h.value.trim());
   });
-  // One tab for all of the app's pages.
-  const singleCell = document.createElement('label');
-  singleCell.className = 'single';
-  singleCell.title = t('singleHint');
-  const single = document.createElement('input');
-  single.type = 'checkbox';
-  single.className = 'f-single';
-  single.checked = app.single === true;
-  single.setAttribute('aria-label', t('colSingle'));
-  single.addEventListener('change', () => saveNow());
-  const singleText = document.createElement('span');
-  singleText.setAttribute('aria-hidden', 'true');
-  singleText.textContent = t('colSingle');
-  singleCell.append(single, singleText);
+  // When a new tab for one of the app's pages is sent back to a tab the app already has.
+  const mode = document.createElement('select');
+  mode.className = 'f-mode';
+  mode.title = t('modeHint');
+  mode.setAttribute('aria-label', t('colMode'));
+  for (const m of MODES) {
+    const o = document.createElement('option');
+    o.value = m;
+    o.textContent = t('mode_' + m);
+    mode.append(o);
+  }
+  mode.value = modeOf(app);
+  mode.addEventListener('change', () => saveNow());
 
   const name = field('f-name', app.name, 'colName');
   row.append(
@@ -204,7 +206,7 @@ function addRow(app = {}, { focus = false, saved = false, before = null } = {}) 
     labelled('hosts', field('f-hosts', (app.hosts || []).join(', '), 'colHosts', 'hostsPlaceholder'), 'colHosts'),
     labelled('home', field('f-home', app.home, 'colHome', 'homePlaceholder'), 'colHome'),
     colorCell,
-    singleCell,
+    labelled('mode', mode, 'colMode'),
     remove,
   );
   setFav();
@@ -255,7 +257,9 @@ function readRow(row) {
   };
   const home = row.querySelector('.f-home').value.trim();
   if (home) app.home = home;
-  if (row.querySelector('.f-single').checked) app.single = true;
+  const mode = row.querySelector('.f-mode').value;
+  if (mode === 'site') app.single = true;
+  else if (mode !== 'url') app.match = mode;
   return app;
 }
 
@@ -281,7 +285,7 @@ function showApp(row, app) {
   set('.f-hosts', (app.hosts || []).join(', '));
   set('.f-home', app.home || '');
   if (COLORS.includes(app.color)) row.querySelector('.f-color').value = app.color;
-  row.querySelector('.f-single').checked = app.single === true;
+  row.querySelector('.f-mode').value = modeOf(app);
   row._refresh();
 }
 
@@ -382,6 +386,7 @@ for (const f of FLAGS) {
       const { settings } = await loadConfig();
       await chrome.storage.sync.set({ settings: { ...settings, [f]: $(f).checked } });
       say(t('saved'));
+      if (f === 'showBadge') renderPin();
     } catch (e) {
       $(f).checked = !$(f).checked; // not saved: show the switch as it still is
       say(t('errSave', e.message || String(e)), { error: true });
@@ -396,6 +401,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (changes.settings) {
     const { settings } = await loadConfig();
     for (const f of FLAGS) $(f).checked = !!settings[f];
+    renderPin();
   }
   if (!changes.apps) return;
   const incoming = changes.apps.newValue || [];
@@ -450,6 +456,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
 });
 
 // ----- suggestions from open tabs -----
+let shownSites = null;
 async function renderSuggestions() {
   const apps = collect().filter((a) => a.hosts.length);
   const counts = new Map();
@@ -461,6 +468,10 @@ async function renderSuggestions() {
     counts.set(host, entry);
   }
   const top = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 12);
+  // The same sites as before: leave the buttons alone, one of them may be under the pointer.
+  const now = JSON.stringify(top.map((s) => [s.host, s.n]));
+  if (now === shownSites) return;
+  shownSites = now;
   $('suggest').hidden = top.length === 0;
   const chips = $('chips');
   chips.textContent = '';
@@ -600,14 +611,230 @@ async function renderShortcuts() {
 }
 $('shortcuts').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
-// ----- first run, footer -----
-// Opened once by the background worker right after install, with ?welcome=1.
-if (new URLSearchParams(location.search).has('welcome')) {
+// ----- the icon in the toolbar -----
+// Chrome keeps a new extension's icon in the puzzle menu. There the number and the mark for a switch cannot
+// be seen, so the page says how to pin it for as long as it is not pinned.
+let pinWasOff = false;
+let pinTimer;
+async function renderPin() {
+  let pinned = true;
+  try {
+    pinned = (await chrome.action.getUserSettings()).isOnToolbar !== false;
+  } catch {
+    // not known in this browser: say nothing
+  }
+  if (!pinned) pinWasOff = true;
+  // Said in one place: in the intro while that is showing, otherwise under the rule about the icon, and there
+  // only while the number is switched on (that is what cannot be seen).
+  $('pinNote').hidden = pinned || (touring && !$('welcome').hidden) || !$('showBadge').checked;
+  // In the tour the step stays once it was shown, ticked when it is done.
+  $('stepPin').hidden = !pinWasOff;
+  $('stepPin').classList.toggle('done', pinned);
+  // The mark for a switch is promised only while the number on the icon is switched on (it is drawn in its place).
+  $('pinText').textContent = pinned ? t('pinDone') : t($('showBadge').checked ? 'pinBody' : 'pinBodyPlain');
+  // Chrome tells of the change from version 130; before that, look again every two seconds while this page is in view.
+  clearTimeout(pinTimer);
+  if (!chrome.action.onUserSettingsChanged && document.visibilityState === 'visible') pinTimer = setTimeout(renderPin, 2000);
+}
+chrome.action.onUserSettingsChanged?.addListener(renderPin);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  renderPin();
+  renderSuggestions(); // sites opened while this page was out of view
+});
+
+// ----- first run -----
+// Opened once by the background worker right after install, with ?welcome=1 (and from the link in the footer).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const touring = new URLSearchParams(location.search).has('welcome');
+let dupesClosed = 0; // closed from this card: the step then says so instead of going away
+let shownDupes = []; // the duplicates as the card last counted them: its button closes these and nothing that came later
+
+async function renderWelcome() {
+  if (!touring || $('welcome').hidden) return;
+  const [{ apps, settings }, tabs] = await Promise.all([loadConfig(), normalTabs()]);
+  const sets = duplicateSets(tabs, apps, settings);
+  const closing = duplicatesToClose(tabs, apps, settings);
+  const ids = new Set(closing.map((x) => x.id));
+  shownDupes = closing.map((x) => ({ id: x.id, url: x.url }));
+  $('welcomeNow').textContent = closing.length ? t('welcomeNowDupes', tabs.length, closing.length) : t('welcomeNow', tabs.length);
+  $('stepDupes').hidden = !closing.length && !dupesClosed;
+  $('stepDupes').classList.toggle('done', !closing.length && dupesClosed > 0);
+  $('dupesText').textContent = closing.length ? t('dupesBody', closing.length) : t('dupesDone', dupesClosed);
+  $('dupesBtn').hidden = !closing.length;
+  $('dupesBtn').textContent = t('closeN', closing.length);
+  $('dupesWhich').hidden = !closing.length;
+  $('stepAdd').classList.toggle('done', apps.length > 0);
+  // Which pages they are: the title of each, and how many of its tabs would close. The numbers add up to the
+  // one on the button.
+  const list = $('dupesList');
+  list.textContent = '';
+  const rows = sets.map((set) => [set[0], set.filter((x) => ids.has(x.id)).length]).filter(([, n]) => n > 0);
+  for (const [tab, n] of rows.slice(0, 8)) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = tab.title || tab.url;
+    name.title = tab.url;
+    const count = document.createElement('span');
+    count.className = 'n';
+    count.textContent = t('dupesClose', n);
+    li.append(name, count);
+    list.append(li);
+  }
+  if (rows.length > 8) {
+    const li = document.createElement('li');
+    li.className = 'rest';
+    li.textContent = t('dupesMore', rows.length - 8);
+    list.append(li);
+  }
+}
+
+// The duplicates that are open now, closed from the card. The background worker does it, as for the menu.
+async function closeDupesNow() {
+  $('dupesBtn').disabled = true;
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'closeDupes', only: shownDupes });
+    if (res?.error) throw new Error(res.error);
+    dupesClosed += res.closed || 0;
+    say(t('closedTabs', res.closed || 0), {
+      undo: res.closed ? async () => {
+        const back = await chrome.runtime.sendMessage({ type: 'undo', tabs: res.tabs, id: res.id });
+        if (back?.again) return; // already brought back
+        dupesClosed = Math.max(0, dupesClosed - (back?.restored || 0));
+        say(back?.restored < back?.wanted ? t('restoredSome', back.restored, back.wanted - back.restored) : t('restoredMsg', back?.restored || 0));
+        setTimeout(renderWelcome, 600);
+      } : null,
+    });
+  } catch (e) {
+    say(t('failedMsg'), { error: true });
+  }
+  $('dupesBtn').disabled = false;
+  renderWelcome();
+}
+
+// Show a switch for real: a page that is open is opened again in a new tab, the background worker sends it
+// back as it does every time, and then this page comes back into view and says what happened.
+// Opening a page again asks its site for it once more, as Reload would. So only a page that is safe to ask for
+// again is used: an extension's page in the Chrome Web Store (the one this was installed from is often still
+// open), or else the front page of a site (an address that ends at the first /, with no ?query and no #place).
+// It must have finished loading.
+let triedAt = 0;
+let trying = false;
+async function tryOnce() {
+  if (trying) return; // a second click while the first is still at work
+  trying = true;
+  $('tryBtn').disabled = true;
+  try {
+    await showSwitch();
+  } finally {
+    trying = false;
+    $('tryBtn').disabled = false;
+  }
+}
+async function showSwitch() {
+  const result = (key, done = false) => {
+    $('tryText').textContent = t(key);
+    $('stepTry').classList.toggle('done', done);
+    $('tryBtn').textContent = t(done ? 'tryAgain' : 'tryBtn');
+    $('tryBtn').className = done ? 'ghost' : 'primary';
+  };
+  // Within ten seconds of a switch, the same page opened again is kept on purpose: showing that would look broken.
+  if (Date.now() - triedAt < 10500) return result('tryWait', $('stepTry').classList.contains('done'));
+  if (await isPaused()) return result('tryPaused'); // nothing would be sent back: no tab is opened to show it
+  const [me, { apps, settings }, tabs] = await Promise.all([chrome.tabs.getCurrent(), loadConfig(), normalTabs()]);
+  const here = (x) => (x.windowId === me.windowId ? 1 : 0);
+  const store = (x) => {
+    const u = new URL(x.url);
+    return u.hostname === 'chromewebstore.google.com' && u.pathname.startsWith('/detail/') ? 1 : 0;
+  };
+  const front = (x) => {
+    const u = new URL(x.url);
+    return u.pathname === '/' && !u.search && u.hash.length <= 1;
+  };
+  const page = tabs
+    .filter((x) => x.id !== me.id && isWeb(x.url) && !x.pendingUrl && x.status === 'complete' && (store(x) || front(x))
+      && pageKey(x.url, apps) && (settings.dedupeAll || appOf(x.url, apps)) && (!settings.thisWindow || here(x)))
+    // The store page first, then a page in this window, then the most recently used.
+    .sort((a, b) => store(b) - store(a) || here(b) - here(a) || (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+  if (!page) return result('tryNoPage');
+  $('tryText').textContent = t('tryRunning');
+  try {
+    const started = Date.now();
+    const copy = await chrome.tabs.create({ url: page.url, windowId: me.windowId, index: me.index + 1 });
+    triedAt = started;
+    // The proof that it was sent back: the new tab is gone, and the background worker has noted a switch for this
+    // address, from this window, from this moment on. (That the tab is gone would not do by itself: it may have
+    // been closed by hand. Nor would the note: it could be about another tab.)
+    // The worker can act only once the page has arrived in the new tab (Chrome reports a tab that is made with
+    // its address no sooner), so this waits for that: until the proof is there, or the tab has shown its page for
+    // a moment and is still open, or has been gone for a moment without a note; eight seconds at the most.
+    const noted = async () => {
+      const { [LAST_SWITCH_KEY]: note } = await chrome.storage.session.get(LAST_SWITCH_KEY);
+      return note && note.at >= started && note.windowId === copy.windowId && normalize(note.url) === normalize(page.url) ? note : null;
+    };
+    let note = null;
+    let shown = 0;
+    let gone = 0;
+    while (Date.now() - started < 8000) {
+      const c = await chrome.tabs.get(copy.id).catch(() => null);
+      if (!c) {
+        gone ||= Date.now();
+        if ((note = await noted())) break;
+      } else if (!c.pendingUrl && isWeb(c.url)) shown ||= Date.now();
+      if ((gone && Date.now() - gone > 700) || (shown && Date.now() - shown > 1500)) break;
+      await sleep(120);
+    }
+    if (note) await sleep(1100); // long enough to see where the switch led
+    // Where the user is now. If that is not where this left them (they went to another tab or window while it
+    // ran), they are not pulled back here.
+    const front_ = await chrome.windows.getLastFocused({ populate: true }).catch(() => null);
+    const inView = front_?.tabs?.find((x) => x.active)?.id;
+    const stayed = inView === undefined || [me.id, copy.id, page.id, note?.to].includes(inView);
+    if (!note) {
+      // Nothing sent it back (the page took too long, or the site answered with another page this time). The
+      // copy is closed again, but only as this made it: still under that very address, and not pinned, playing
+      // sound or put in a split view meanwhile.
+      const left = await chrome.tabs.get(copy.id).catch(() => null);
+      if (left && !left.pinned && !left.audible && !inSplit(left) && (left.pendingUrl || left.url) === page.url) await chrome.tabs.remove(copy.id).catch(() => {});
+    }
+    if (stayed) {
+      await chrome.tabs.update(me.id, { active: true }).catch(() => {});
+      await chrome.windows.update(me.windowId, { focused: true }).catch(() => {});
+    }
+    result(note ? 'tryDone' : 'tryNotSwitched', !!note);
+  } catch (e) {
+    result('tryNotSwitched');
+  }
+}
+
+if (touring) {
   $('welcome').hidden = false;
   $('welcomeClose').addEventListener('click', () => {
     $('welcome').hidden = true;
     history.replaceState(null, '', location.pathname);
+    renderPin(); // how to pin the icon is now said under its rule, if it is still not pinned
   });
+  $('tryBtn').addEventListener('click', tryOnce);
+  $('dupesBtn').addEventListener('click', closeDupesNow);
+  // Tabs were opened or closed, here or while this page was out of view: the numbers follow.
+  // So do the sites to pick from: the last step sends you there.
+  let welcomeTimer;
+  const welcomeSoon = () => {
+    clearTimeout(welcomeTimer);
+    welcomeTimer = setTimeout(() => {
+      renderWelcome();
+      renderSuggestions();
+    }, 500);
+  };
+  chrome.tabs.onCreated.addListener(welcomeSoon);
+  chrome.tabs.onRemoved.addListener(welcomeSoon);
+  // Pinning a tab, sound, a split view, a move to another window and the rules all change what counts as a
+  // duplicate to close.
+  chrome.tabs.onUpdated.addListener((_id, info) => (info.url || info.pinned !== undefined || info.audible !== undefined || info.splitViewId !== undefined) && welcomeSoon());
+  chrome.tabs.onAttached.addListener(welcomeSoon);
+  chrome.tabs.onDetached.addListener(welcomeSoon);
+  chrome.storage.onChanged.addListener((changes, area) => area === 'sync' && (changes.settings || changes.apps) && welcomeSoon());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && renderWelcome());
 }
 $('version').textContent = `Tab Roost ${chrome.runtime.getManifest().version}`;
 $('footSite').href = chrome.i18n.getUILanguage().startsWith('zh') ? 'https://www.fadezed.com/zh/tab-roost/' : 'https://www.fadezed.com/tab-roost/';
@@ -619,4 +846,6 @@ loadConfig().then(({ apps, settings }) => {
   for (const f of FLAGS) $(f).checked = !!settings[f];
   renderSuggestions();
   renderShortcuts();
+  renderPin();
+  renderWelcome();
 });
