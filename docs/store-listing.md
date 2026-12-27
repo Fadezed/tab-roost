@@ -80,3 +80,14 @@ Tab Roost has one purpose: cut down duplicate tabs by switching to the tab that 
 - “隐私权”里 `webNavigation`、`tabGroups`、`storage`、`sessions` 四格理由换成上面的新文案，每格不超过 1000 个字符（多了“看出新标签已经转去别处就不关”“被切回的网址保留半分钟”“撤销过的操作编号”“撤销只恢复它自己关掉的那几条，确定不了的按网址重开”）。
 - 截图换成新的 5 张（两种语言各一套）：① 标签栏前后对比 ② 归好组的标签栏和菜单 ③ “只留一个”先列清单 ④ 每个网站选“何时切回” ⑤ 新装后的介绍。
 - 隐私政策网址不变；官网的隐私页在提交前已同步更新，开头多了四行大白话和一句 Chrome 要求的 Limited Use 声明。
+<<<<<<< main
+=======
+
+## Microsoft Edge 扩展商店（2026-12-27 上架，1.2.0）
+
+- 商店页：https://microsoftedge.microsoft.com/addons/detail/bkajejppfepolpfempckgddgihjndiik
+- 打包：`scripts/pack-edge.py`，写到 `design/edge-store/tab-roost-edge-<版本>.zip`。代码和 Chrome 版一样；只换掉界面里提到 Chrome 的几句话，设置页的“去评分”改指向 Edge 商店页。有新的句子提到 Chrome 时脚本会停下来报错。
+- 原因：Edge 的开发者政策 1.1.2 不许提别的浏览器，1.5.2 要求隐私政策以 Edge 为主。
+- 图标、截图、描述、搜索词、提交步骤在本机 `design/edge-store/`，不进仓库。
+- `minimum_chrome_version` 不用动；用到的接口在 Edge 159 上都有。
+>>>>>>> local
