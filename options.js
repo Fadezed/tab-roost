@@ -745,7 +745,8 @@ async function showSwitch() {
   const here = (x) => (x.windowId === me.windowId ? 1 : 0);
   const store = (x) => {
     const u = new URL(x.url);
-    return u.hostname === 'chromewebstore.google.com' && u.pathname.startsWith('/detail/') ? 1 : 0;
+    return (u.hostname === 'chromewebstore.google.com' && u.pathname.startsWith('/detail/'))
+      || (u.hostname === 'microsoftedge.microsoft.com' && u.pathname.startsWith('/addons/detail/')) ? 1 : 0;
   };
   const front = (x) => {
     const u = new URL(x.url);

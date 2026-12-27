@@ -6,9 +6,10 @@ few sentences people see that name Chrome, and points the "Rate it" link at the 
 same. The repository's own files are not touched.
 
     scripts/pack-edge.py            writes design/edge-store/tab-roost-edge-<version>.zip
+    scripts/pack-edge.py --build N  names it <version>.N: a new package for Edge alone, between two releases
     scripts/pack-edge.py --dir DIR  also leaves the unpacked extension in DIR (new or empty), to load or test it
 """
-import json, pathlib, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, json, pathlib, re, shutil, sys, tempfile, zipfile
 
 root = pathlib.Path(__file__).resolve().parent.parent
 # The one list of packaged files is the one in pack.sh.
@@ -41,7 +42,7 @@ def fail(why):
     sys.exit(f'pack-edge: {why}')
 
 
-def build(to):
+def build(to, number):
     for f in files:
         (to / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / f, to / f)
@@ -67,19 +68,28 @@ def build(to):
     manifest = json.loads((to / 'manifest.json').read_text())
     if 'update_url' in manifest or re.search('chrome', manifest['name'] + manifest['description'], re.I):
         fail('manifest.json: update_url, or Chrome in the name or description')
+    if number:
+        manifest['version'] += f'.{number}'
+        (to / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
     return manifest['version']
+
+
+args = argparse.ArgumentParser()
+args.add_argument('--build', type=int, default=0)
+args.add_argument('--dir', type=pathlib.Path)
+args = args.parse_args()
 
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = pathlib.Path(tmp)
-    version = build(tmp)
+    version = build(tmp, args.build)
     out = root / f'design/edge-store/tab-roost-edge-{version}.zip'
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in files:
             z.write(tmp / f, f)
-    if len(sys.argv) == 3 and sys.argv[1] == '--dir':
-        to = pathlib.Path(sys.argv[2])
+    if args.dir:
+        to = args.dir
         if to.exists() and any(to.iterdir()):
             fail(f'{to} is not empty')
         shutil.copytree(tmp, to, dirs_exist_ok=True)
