@@ -554,7 +554,7 @@ async function groupNewApps(before) {
     // As the tab is now: it may have gone on to another page while the ones before it were grouped.
     const cur = await chrome.tabs.get(t.id).catch(() => null);
     if (!cur || appOf(cur.url, apps) !== app) continue;
-    if (await groupTab(cur, app, known).catch((e) => console.warn('Tab Roost: could not group a tab', e))) any = true;
+    if (await groupTab(cur, app, apps, known).catch((e) => console.warn('Tab Roost: could not group a tab', e))) any = true;
   }
   if (any && settings.collapseOthers) await collapseEverywhere();
 }

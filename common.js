@@ -236,12 +236,20 @@ export async function focusTab(tab) {
 }
 
 // Put a tab in its app's group. Groups the user made for other things are left alone.
-export async function groupTab(tab, app, apps) {
+// Chrome keeps both halves of a split view in one group: moving one half moves the other. So a pair that is in
+// the group of either half stays there, or two apps side by side would swap groups every time.
+// `known`: the apps whose groups are not the user's own, if that is more than the list (one was just removed).
+export async function groupTab(tab, app, apps, known = apps) {
   if (!app || tab.pinned) return false;
-  if (tab.groupId !== -1) {
-    const current = await chrome.tabGroups.get(tab.groupId).catch(() => null);
+  // A split tab is looked at again: it may have moved along with its other half since `tab` was read.
+  const open = inSplit(tab) ? await chrome.tabs.query({ windowId: tab.windowId }) : [];
+  const cur = open.find((t) => t.id === tab.id) || tab;
+  if (cur.groupId !== -1) {
+    const current = await chrome.tabGroups.get(cur.groupId).catch(() => null);
     if (current && current.title === app.name) return false;
-    if (current && !apps.some((a) => a.name === current.title)) return false;
+    if (current && !known.some((a) => a.name === current.title)) return false;
+    const other = inSplit(cur) && open.find((t) => t.id !== cur.id && t.splitViewId === cur.splitViewId);
+    if (current && other && appOf(other.url, apps)?.name === current.title) return false;
   }
   const [existing] = await chrome.tabGroups.query({ windowId: tab.windowId, title: app.name });
   if (existing) {
